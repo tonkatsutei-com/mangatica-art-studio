@@ -89,13 +89,13 @@ final class VisualEditor {
 					'w' => 0.0,
 					'h' => 0.0,
 				);
-				if ( isset( $pixelRects[ $no ] ) ) {
-					$pixel  = Lettering::effectiveBubbleRect( $pixelRects[ $no ], $reading, is_array( $box ) ? $box : null );
-					$bubble = Lettering::pixelToBox( $pixelRects[ $no ], $pixel );
-				}
 				$itemDirection = is_array( $entry ) && isset( $entry['direction'] ) && in_array( (string) $entry['direction'], array( Lettering::DIRECTION_VERTICAL, Lettering::DIRECTION_HORIZONTAL ), true )
 					? (string) $entry['direction']
 					: $direction;
+				if ( isset( $pixelRects[ $no ] ) ) {
+					$pixel  = Lettering::effectiveBubbleRect( $pixelRects[ $no ], $reading, is_array( $box ) ? $box : null, $text, $itemDirection );
+					$bubble = Lettering::pixelToBox( $pixelRects[ $no ], $pixel );
+				}
 				$panelsOut[]   = array(
 					'no'                => $no,
 					'overridden'        => ! empty( $panel['overridden'] ),

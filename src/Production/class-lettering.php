@@ -351,19 +351,24 @@ final class Lettering {
 	 * @return array<int, array{x:float,y:float,w:float,h:float}> コマ番号キー。
 	 */
 	public static function bubbleRects( array $page, array $lettering, array $rects, array $overrides = array() ): array {
-		$entries = isset( $lettering['panels'] ) && is_array( $lettering['panels'] ) ? $lettering['panels'] : array();
-		$boxes   = isset( $overrides['lettering'] ) && is_array( $overrides['lettering'] ) ? $overrides['lettering'] : array();
-		$items   = isset( $page['panel_numbers'] ) && is_array( $page['panel_numbers'] ) ? array_map( 'intval', $page['panel_numbers'] ) : array();
-		$reading = isset( $page['reading'] ) ? (string) $page['reading'] : 'rtl';
+		$entries   = isset( $lettering['panels'] ) && is_array( $lettering['panels'] ) ? $lettering['panels'] : array();
+		$boxes     = isset( $overrides['lettering'] ) && is_array( $overrides['lettering'] ) ? $overrides['lettering'] : array();
+		$items     = isset( $page['panel_numbers'] ) && is_array( $page['panel_numbers'] ) ? array_map( 'intval', $page['panel_numbers'] ) : array();
+		$reading   = isset( $page['reading'] ) ? (string) $page['reading'] : 'rtl';
+		$direction = isset( $lettering['direction'] ) ? (string) $lettering['direction'] : self::DIRECTION_VERTICAL;
 
 		$list = array();
 		foreach ( $items as $panelNo ) {
 			$entry = $entries[ (string) $panelNo ] ?? $entries[ $panelNo ] ?? null;
-			if ( ! is_array( $entry ) || '' === trim( (string) ( $entry['text'] ?? '' ) ) || ! isset( $rects[ $panelNo ] ) ) {
+			$text  = is_array( $entry ) ? trim( (string) ( $entry['text'] ?? '' ) ) : '';
+			if ( '' === $text || ! isset( $rects[ $panelNo ] ) ) {
 				continue;
 			}
+			$itemDirection = is_array( $entry ) && isset( $entry['direction'] ) && in_array( (string) $entry['direction'], array( self::DIRECTION_VERTICAL, self::DIRECTION_HORIZONTAL ), true )
+				? (string) $entry['direction']
+				: $direction;
 			$box              = $boxes[ (string) $panelNo ] ?? $boxes[ $panelNo ] ?? null;
-			$list[ $panelNo ] = self::effectiveBubbleRect( $rects[ $panelNo ], $reading, is_array( $box ) ? $box : null );
+			$list[ $panelNo ] = self::effectiveBubbleRect( $rects[ $panelNo ], $reading, is_array( $box ) ? $box : null, $text, $itemDirection );
 		}
 		return $list;
 	}
@@ -376,7 +381,7 @@ final class Lettering {
 	 * @param array|null $box       吹き出しの箱（コマ基準の正規化座標 x / y / w / h）。
 	 * @return array{x:float,y:float,w:float,h:float}
 	 */
-	public static function effectiveBubbleRect( array $panelRect, string $reading, $box = null ): array {
+	public static function effectiveBubbleRect( array $panelRect, string $reading, $box = null, string $text = '', string $direction = '' ): array {
 		if ( is_array( $box ) && isset( $box['x'], $box['y'], $box['w'], $box['h'] ) ) {
 			$numeric = true;
 			foreach ( array( 'x', 'y', 'w', 'h' ) as $key ) {
@@ -387,6 +392,9 @@ final class Lettering {
 			if ( $numeric ) {
 				return self::boxToPixel( $panelRect, $box );
 			}
+		}
+		if ( '' !== trim( $text ) ) {
+			return self::bubbleRectForText( $panelRect, $reading, $text, '' !== $direction ? $direction : self::DIRECTION_VERTICAL );
 		}
 		return self::bubbleRect( $panelRect, $reading );
 	}
@@ -466,6 +474,171 @@ final class Lettering {
 			'w' => $bw,
 			'h' => $bh,
 		);
+	}
+
+	/**
+	 * 吹き出しを文字量に合わせて決める（編集で上書きが無いときの既定）。
+	 *
+	 * 文字が少ないのに吹き出しが大きすぎると余白が目立つため、向き（縦書き／横書き）と
+	 * 文字数（と明示改行）から必要な行・列を見積もり、枠（最大 0.58w × 0.38h）の中で
+	 * 最小の面積になる大きさを選ぶ。内側の余白は apply() と同じ各辺 18% を使う。
+	 *
+	 * @param array  $rect      コマのピクセル矩形。
+	 * @param string $reading   読み順。
+	 * @param string $text      セリフ。
+	 * @param string $direction vertical / horizontal。
+	 * @return array{x:float,y:float,w:float,h:float}
+	 */
+	public static function bubbleRectForText( array $rect, string $reading, string $text, string $direction ): array {
+		$text = trim( $text );
+		if ( '' === $text ) {
+			return self::bubbleRect( $rect, $reading );
+		}
+		$x    = (float) $rect['x'];
+		$y    = (float) $rect['y'];
+		$w    = (float) $rect['w'];
+		$h    = (float) $rect['h'];
+		$pad  = max( 4.0, min( $w, $h ) * 0.05 );
+		$maxW = min( $w - ( 2 * $pad ), $w * 0.58 );
+		$maxH = min( $h - ( 2 * $pad ), $h * 0.38 );
+
+		$size     = self::fontSize();
+		$chars    = mb_str_split( $text, 1, 'UTF-8' );
+		$vertical = self::DIRECTION_VERTICAL === $direction;
+		// 送り（px）は drawVertical / drawHorizontal と同じ式を使う。
+		$advance  = $vertical ? max( 1, (int) ceil( $size * 1.15 ) ) : max( 1, (int) ceil( $size * 1.35 ) );
+		$colWidth = max( 1, (int) ceil( $size * 1.25 ) );
+		$widthsH  = $vertical ? array() : self::charWidths( $chars, $size );
+
+		$best      = null;
+		$bestScore = PHP_FLOAT_MAX;
+		$maxUnits  = max( 1, (int) floor( $maxH / $advance ) );
+		for ( $units = 1; $units <= $maxUnits; $units++ ) {
+			if ( $vertical ) {
+				// units = 1 列あたりの文字数。禁則を含めて実際に折り返した列で見積もる。
+				$columns = self::wrapVertical( $chars, $units, 9999 );
+				$count   = count( $columns );
+				if ( $count <= 0 ) {
+					continue;
+				}
+				$longest = 0;
+				foreach ( $columns as $column ) {
+					$longest = max( $longest, mb_strlen( (string) $column, 'UTF-8' ) );
+				}
+				$needW = (float) ( $count * $colWidth );
+				$needH = (float) ( max( 1, $longest ) * $advance );
+			} else {
+				// units = 行数。幅の上限を広げながら、その行数に収まる幅を探す。
+				$total = array_sum( $widthsH );
+				$limit = max( (float) $size, ( $total / $units ) * 1.05 );
+				$lines = array();
+				for ( $try = 0; $try < 80; $try++ ) {
+					$lines = self::wrapHorizontal( $chars, $widthsH, $limit, 9999 );
+					if ( count( $lines ) <= $units ) {
+						break;
+					}
+					$limit *= 1.05;
+				}
+				if ( empty( $lines ) || count( $lines ) > $units ) {
+					continue;
+				}
+				$wmap = array();
+				foreach ( $chars as $i => $ch ) {
+					$wmap[ $ch ] = max( (float) ( $wmap[ $ch ] ?? 0.0 ), (float) ( $widthsH[ $i ] ?? 0.0 ) );
+				}
+				$needW = 1.0;
+				foreach ( $lines as $line ) {
+					$lw = 0.0;
+					foreach ( mb_str_split( (string) $line, 1, 'UTF-8' ) as $ch ) {
+						$lw += (float) ( $wmap[ $ch ] ?? $size );
+					}
+					$needW = max( $needW, $lw );
+				}
+				$needH = (float) ( count( $lines ) * $advance );
+			}
+			if ( $needW <= 0 || $needH <= 0 ) {
+				continue;
+			}
+			// 余白（各辺 18%）を含めた吹き出しの大きさ（丸めで内側が足りなければ足す）。
+			$bw = (int) ceil( $needW / 0.64 ) + 2;
+			$bh = (int) ceil( $needH / 0.64 ) + 2;
+			while ( self::innerSize( $bw ) < $needW ) {
+				++$bw;
+			}
+			while ( self::innerSize( $bh ) < $needH ) {
+				++$bh;
+			}
+			$bw = max( 48, $bw );
+			$bh = max( 32, $bh );
+			if ( $bw > $maxW || $bh > $maxH ) {
+				continue;
+			}
+			$score = $bw * $bh;
+			// 縦書きは縦長寄り・横書きは横長寄りを好む（同面積なら自然な形）。
+			if ( $vertical && $bw > $bh ) {
+				$score *= 1.2;
+			}
+			if ( ! $vertical && $bh > $bw ) {
+				$score *= 1.2;
+			}
+			if ( $score < $bestScore ) {
+				$bestScore = $score;
+				$best      = array( $bw, $bh );
+			}
+		}
+		if ( null === $best ) {
+			return self::bubbleRect( $rect, $reading );
+		}
+		$bw = (float) $best[0];
+		$bh = (float) $best[1];
+		$bx = ( 'rtl' === $reading ) ? ( $x + $w - $bw - $pad ) : ( $x + $pad );
+		$by = $y + $pad;
+		$bx = max( $x + $pad, min( $bx, $x + $w - $bw - $pad ) );
+		$by = max( $y + $pad, min( $by, $y + $h - $bh - $pad ) );
+		return array(
+			'x' => $bx,
+			'y' => $by,
+			'w' => $bw,
+			'h' => $bh,
+		);
+	}
+
+	/**
+	 * 横書きの文字ごとの幅（px）を返す（フォントがあれば実測、無ければサイズで代用）。
+	 *
+	 * @param string[] $chars 文字配列（"\n" は 0）。
+	 * @param int      $size  フォントサイズ。
+	 * @return float[]
+	 */
+	private static function charWidths( array $chars, int $size ): array {
+		$font   = self::fontPath();
+		$widths = array();
+		foreach ( $chars as $ch ) {
+			if ( "\n" === $ch ) {
+				$widths[] = 0.0;
+				continue;
+			}
+			$w = (float) $size;
+			if ( '' !== $font && function_exists( 'imagettfbbox' ) ) {
+				$bb = @imagettfbbox( $size, 0, $font, $ch ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- 不正フォントは false で判定する。
+				if ( is_array( $bb ) ) {
+					$w = (float) max( 1, abs( $bb[2] - $bb[0] ) );
+				}
+			}
+			$widths[] = $w;
+		}
+		return $widths;
+	}
+
+	/**
+	 * 吹き出しの大きさから、内側（各辺 18% の余白を除いた）の大きさを返す（apply() と同じ丸め）。
+	 *
+	 * @param int $bubble 吹き出しの幅または高さ（px）。
+	 * @return int
+	 */
+	private static function innerSize( int $bubble ): int {
+		$pad = max( 4, (int) round( $bubble * 0.18 ) );
+		return max( 8, $bubble - ( 2 * $pad ) );
 	}
 
 	/**

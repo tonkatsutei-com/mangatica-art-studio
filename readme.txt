@@ -4,7 +4,7 @@ Requires at least: 7.0
 Tested up to: 7.2
 Requires PHP: 8.3
 Requires Plugins: mangatica-core
-Stable tag: 0.11.1
+Stable tag: 0.11.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -83,6 +83,10 @@ The license is valid only when the returned product is `art-studio` and today's 
 Updates are shown on the standard WordPress Plugins screen through Plugin Update Checker (bundled under `lib/plugin-update-checker/`, v5.7). The plugin checks the public GitHub release repository (`tonkatsutei-com/mangatica-art-studio`, `main` branch) at most once every 12 hours and installs the GitHub-generated ZIP archive. The version is read from the plugin header (`Version:`) in the repository. Updates are offered regardless of the license state.
 
 == Changelog ==
+
+= 0.11.2 =
+* Speech bubbles without a manual override are now sized to the dialogue: the bubble dimensions are chosen from the text length and direction (vertical/horizontal) and the inside padding, so that short lines no longer leave a large empty area on the left. The bubble stays anchored to the same corner (top-right for right-to-left pages) and never exceeds the previous maximum (0.58w x 0.38h). Manual bubble overrides (visual editing) are unchanged.
+* No changes to the license, update delivery, or stored drawing data.
 
 = 0.11.1 =
 * Lettering layout fix: the text area inside speech bubbles is now inset 18 percent per axis (4 px minimum) so that vertical and horizontal text stays inside the oval bubble. Previously 13 percent allowed text to spill outside the bubble outline near the top-right corner.
