@@ -308,12 +308,15 @@ final class Lettering {
 			if ( function_exists( 'imagesetthickness' ) ) {
 				imagesetthickness( $image, 1 );
 			}
-			$pad    = max( 4, (int) round( min( $bubble['w'], $bubble['h'] ) * 0.13 ) );
+			// 吹き出しは楕円のため、内側の領域は楕円に収まる矩形にする（各辺 18% ずつ内側へ取る）。
+			// 13% では矩形の四隅が楕円の外に出て、文字が吹き出しの外へはみ出す。
+			$padX   = max( 4, (int) round( $bubble['w'] * 0.18 ) );
+			$padY   = max( 4, (int) round( $bubble['h'] * 0.18 ) );
 			$inner  = array(
-				'x' => (int) round( $bubble['x'] + $pad ),
-				'y' => (int) round( $bubble['y'] + $pad ),
-				'w' => max( 8, (int) round( $bubble['w'] - ( 2 * $pad ) ) ),
-				'h' => max( 8, (int) round( $bubble['h'] - ( 2 * $pad ) ) ),
+				'x' => (int) round( $bubble['x'] + $padX ),
+				'y' => (int) round( $bubble['y'] + $padY ),
+				'w' => max( 8, (int) round( $bubble['w'] - ( 2 * $padX ) ) ),
+				'h' => max( 8, (int) round( $bubble['h'] - ( 2 * $padY ) ) ),
 			);
 			$itemDir = isset( $entry['direction'] ) && in_array( $entry['direction'], array( self::DIRECTION_VERTICAL, self::DIRECTION_HORIZONTAL ), true ) ? (string) $entry['direction'] : $direction;
 			if ( ! self::drawText( $image, $font, $size, $text, $inner, $itemDir, $black ) ) {

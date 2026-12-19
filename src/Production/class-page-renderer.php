@@ -319,6 +319,7 @@ final class PageRenderer {
 					$finalMode            = $baseMode . '_lettered';
 					$asset['asset_id']    = (int) $saved['asset_id'];
 					$asset['storage_key'] = (string) $saved['storage_key'];
+					$asset['mime']        = 'image/png';
 					$asset['bytes']       = strlen( $bytes );
 				}
 			} else {

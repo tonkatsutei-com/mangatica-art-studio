@@ -4,7 +4,7 @@ Requires at least: 7.0
 Tested up to: 7.2
 Requires PHP: 8.3
 Requires Plugins: mangatica-core
-Stable tag: 0.11.0
+Stable tag: 0.11.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -83,6 +83,11 @@ The license is valid only when the returned product is `art-studio` and today's 
 Updates are shown on the standard WordPress Plugins screen through Plugin Update Checker (bundled under `lib/plugin-update-checker/`, v5.7). The plugin checks the public GitHub release repository (`tonkatsutei-com/mangatica-art-studio`, `main` branch) at most once every 12 hours and installs the GitHub-generated ZIP archive. The version is read from the plugin header (`Version:`) in the repository. Updates are offered regardless of the license state.
 
 == Changelog ==
+
+= 0.11.1 =
+* Lettering layout fix: the text area inside speech bubbles is now inset 18 percent per axis (4 px minimum) so that vertical and horizontal text stays inside the oval bubble. Previously 13 percent allowed text to spill outside the bubble outline near the top-right corner.
+* Page rendering fix: a lettered page (mode B with lettering applied) is now recorded with the PNG mime type of the lettered image instead of the base image mime type.
+* No changes to the license, update delivery, or stored drawing data.
 
 = 0.11.0 =
 * Bundled font for lettering: the plugin now bundles the Noto Sans JP Regular font (static TrueType instance, weight 400; SIL Open Font License 1.1, license text in `resources/fonts/OFL.txt`) and draws speech bubbles and dialogues with it during page composition by default.
