@@ -76,11 +76,13 @@ final class Lettering {
 		$index  = 0;
 		foreach ( $storyboardPanels as $panel ) {
 			++$index;
-			$raw  = is_array( $panel ) && isset( $panel['dialogue'] ) ? (string) $panel['dialogue'] : '';
-			$text = trim( mb_substr( sanitize_textarea_field( $raw ), 0, self::MAX_TEXT_LENGTH ) );
+			$raw     = is_array( $panel ) && isset( $panel['dialogue'] ) ? (string) $panel['dialogue'] : '';
+			$text    = trim( mb_substr( sanitize_textarea_field( $raw ), 0, self::MAX_TEXT_LENGTH ) );
+			$speaker = self::speakerName( $panel );
 			$panels[ (string) $index ] = array(
 				'panel_no'  => $index,
 				'text'      => $text,
+				'speaker'   => $speaker,
 				'direction' => $direction,
 				'bubble'    => 'speech',
 				'has_text'  => '' !== $text,
@@ -90,6 +92,30 @@ final class Lettering {
 			'direction' => $direction,
 			'panels'    => $panels,
 		);
+	}
+
+	/**
+	 * セリフの話者名を返す（コマの `speaker` 指定を優先し、無ければ登場人物から作る）。
+	 *
+	 * @param mixed $panel ネームのコマ。
+	 * @return string
+	 */
+	private static function speakerName( $panel ): string {
+		if ( ! is_array( $panel ) ) {
+			return '';
+		}
+		$speaker = isset( $panel['speaker'] ) && is_string( $panel['speaker'] ) ? trim( sanitize_text_field( $panel['speaker'] ) ) : '';
+		if ( '' === $speaker && isset( $panel['characters'] ) && is_array( $panel['characters'] ) ) {
+			$names = array();
+			foreach ( $panel['characters'] as $name ) {
+				$name = trim( sanitize_text_field( (string) $name ) );
+				if ( '' !== $name ) {
+					$names[] = $name;
+				}
+			}
+			$speaker = implode( '・', array_slice( $names, 0, 2 ) );
+		}
+		return mb_substr( $speaker, 0, 20 );
 	}
 
 	/**
@@ -322,6 +348,10 @@ final class Lettering {
 			if ( ! self::drawText( $image, $font, $size, $text, $inner, $itemDir, $black ) ) {
 				$failed = true;
 				continue;
+			}
+			$speaker = isset( $entry['speaker'] ) ? trim( (string) $entry['speaker'] ) : '';
+			if ( '' !== $speaker ) {
+				self::drawSpeakerLabel( $image, $font, $size, $bubble, $speaker, $black, $white, isset( $rects[ $panelNo ] ) ? $rects[ $panelNo ] : array() );
 			}
 			++$drawn;
 		}
@@ -695,6 +725,48 @@ final class Lettering {
 			$lines[] = $line;
 		}
 		return $lines;
+	}
+
+	/**
+	 * 吹き出しの上に話者名のラベルを描く（誰のセリフか分かるようにする）。
+	 *
+	 * @param \GdImage $image      画像。
+	 * @param string   $font       フォントパス。
+	 * @param int      $size       本文のフォントサイズ。
+	 * @param array    $bubble     吹き出しのピクセル矩形。
+	 * @param string   $speaker    話者名。
+	 * @param int      $color      線・文字の色。
+	 * @param int      $background 背景色。
+	 * @param array    $panelRect  コマのピクセル矩形（はみ出し防止。無ければ空）。
+	 * @return bool 描画できたか。
+	 */
+	private static function drawSpeakerLabel( $image, string $font, int $size, array $bubble, string $speaker, int $color, int $background, array $panelRect = array() ): bool {
+		$labelSize = max( 8, $size - 4 );
+		$bbox      = @imagettfbbox( $labelSize, 0, $font, $speaker ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- 不正フォントは false で判定する。
+		if ( false === $bbox ) {
+			return false;
+		}
+		$textW  = (int) max( 1, abs( $bbox[2] - $bbox[0] ) );
+		$labelW = $textW + 10;
+		$labelH = $labelSize + 8;
+		$x      = (int) round( $bubble['x'] + 2 );
+		$y      = (int) round( $bubble['y'] - $labelH + 2 );
+		if ( ! empty( $panelRect ) ) {
+			$px = (float) ( $panelRect['x'] ?? 0 );
+			$py = (float) ( $panelRect['y'] ?? 0 );
+			$pw = (float) ( $panelRect['w'] ?? 0 );
+			$ph = (float) ( $panelRect['h'] ?? 0 );
+			if ( $pw > 0 && $ph > 0 ) {
+				$x = (int) max( $px + 2, min( $x, $px + $pw - $labelW - 2 ) );
+				$y = (int) max( $py + 2, min( $y, $py + $ph - $labelH - 2 ) );
+			}
+		}
+		imagefilledrectangle( $image, $x, $y, $x + $labelW, $y + $labelH, $background );
+		imagerectangle( $image, $x, $y, $x + $labelW, $y + $labelH, $color );
+		if ( false === @imagettftext( $image, $labelSize, 0, $x + 5, $y + $labelSize + 3, $color, $font, $speaker ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- 不正フォントは false で判定する。
+			return false;
+		}
+		return true;
 	}
 
 	/**
