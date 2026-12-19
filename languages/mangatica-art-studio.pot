@@ -1,0 +1,349 @@
+# Copyright (C) Mangatica
+msgid ""
+msgstr ""
+"Project-Id-Version: Mangatica Art Studio 0.7.0\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Domain: mangatica-art-studio\n"
+
+msgid "1コマ"
+msgstr ""
+
+msgid "4コマ（2×2・右開き）"
+msgstr ""
+
+msgid "Art Studio のライセンスが有効ではありません。ライセンスを確認してください。"
+msgstr ""
+
+msgid "Art Studio の利用には、販売サイトで発行されたライセンスキーが必要です。ライセンスは契約の期限日まで有効です（猶予期間はありません）。"
+msgstr ""
+
+msgid "Art Studio ライセンス"
+msgstr ""
+
+msgid "Character Sheet"
+msgstr ""
+
+msgid "Character Sheet の編集"
+msgstr ""
+
+msgid "Character Sheet を保存しました。"
+msgstr ""
+
+msgid "Character Sheet を保存できませんでした。"
+msgstr ""
+
+msgid "Character Sheet を編集する権限がありません（edit_mangatica_work）。"
+msgstr ""
+
+msgid "Mangatica Art Studio"
+msgstr ""
+
+msgid "ZIP（全ページ）"
+msgstr ""
+
+msgid "p.%d"
+msgstr ""
+
+msgid "「作画の実行」のエピソード一覧にある「レイアウトを編集」を選ぶと、ここに編集キャンバスが表示されます。"
+msgstr ""
+
+msgid "あり"
+msgstr ""
+
+msgid "この操作を行う権限がありません。"
+msgstr ""
+
+msgid "この画面を表示する権限がありません。"
+msgstr ""
+
+msgid "なし"
+msgstr ""
+
+msgid "エピソード"
+msgstr ""
+
+msgid "エピソードのネーム（コマ構成・セリフ）から Art Studio で作画します。AI と予算を使用し、ジョブはキューに登録されて Cron で実行されます（ページ合成と文字合成は AI を使いません）。"
+msgstr ""
+
+msgid "キューに登録"
+msgstr ""
+
+#. translators: %s: panel number.
+msgid "コマ %s"
+msgstr ""
+
+#. translators: %s: panel number.
+msgid "コマ %s の吹き出しの大きさを変更"
+msgstr ""
+
+#. translators: %s: panel number.
+msgid "コマ %s の大きさを変更"
+msgstr ""
+
+msgid "コマの位置・大きさと吹き出しの位置を編集します。キャンバスの枠をドラッグ（右下のつまみで大きさを変更）するか、下の数値（0〜1）を直接入力して「保存して再合成」を押すと、ページを再合成します。"
+msgstr ""
+
+msgid "コマの個別再生成:"
+msgstr ""
+
+msgid "コマ作画"
+msgstr ""
+
+msgid "コマ作画（コマごとに生成し合成）"
+msgstr ""
+
+msgid "ネームがありません。先に Core でネームを生成してください。"
+msgstr ""
+
+msgid "ハイブリッド"
+msgstr ""
+
+msgid "ハイブリッドのベース作画（上からコマだけ再生成）"
+msgstr ""
+
+msgid "プレビュー画像が見つかりません。"
+msgstr ""
+
+#. translators: 1: page number, 2: page width, 3: page height.
+msgid "ページ %1$d（%2$d×%3$d）"
+msgstr ""
+
+msgid "ページ作画"
+msgstr ""
+
+msgid "ページ作画（1ページを一括生成）"
+msgstr ""
+
+msgid "ページ合成のみ（再合成）"
+msgstr ""
+
+msgid "ページ番号が不正です。"
+msgstr ""
+
+msgid "メモ"
+msgstr ""
+
+msgid "モード"
+msgstr ""
+
+msgid "ライセンスの状態"
+msgstr ""
+
+msgid "ライセンスキー"
+msgstr ""
+
+msgid "ライセンスキーの設定"
+msgstr ""
+
+msgid "ライセンスキーを保存し、検証を実行しました。"
+msgstr ""
+
+msgid "ライセンスキーを削除しました。"
+msgstr ""
+
+msgid "レイアウト"
+msgstr ""
+
+msgid "レイアウトの上書きを削除し、既定のレイアウトへ戻しました。ページの再合成をキューに登録しました。"
+msgstr ""
+
+msgid "レイアウトの上書きを戻せませんでした。"
+msgstr ""
+
+msgid "レイアウトの指定が不正です（位置は 0〜1 の数値、幅と高さは 5% 以上にしてください）。"
+msgstr ""
+
+msgid "レイアウトの編集を保存し、ページの再合成をキューに登録しました。"
+msgstr ""
+
+msgid "レイアウトの編集（視覚的編集）"
+msgstr ""
+
+msgid "レイアウトを編集"
+msgstr ""
+
+msgid "レイアウトを編集する権限がありません（edit_mangatica_episodes）。"
+msgstr ""
+
+msgid "三面図・設定"
+msgstr ""
+
+msgid "上 (y)"
+msgstr ""
+
+msgid "人物"
+msgstr ""
+
+msgid "人物が見つかりません。"
+msgstr ""
+
+msgid "人物の表情・衣装・三面図・禁止事項を編集します。値は作画プロンプトに反映されます（複数項目は読点・カンマ・改行で区切ります）。"
+msgstr ""
+
+msgid "今すぐ再検証"
+msgstr ""
+
+msgid "作画できるエピソードがありません。先に Core でネームを生成してください。"
+msgstr ""
+
+msgid "作画の実行"
+msgstr ""
+
+msgid "作画の登録"
+msgstr ""
+
+msgid "作画を実行する権限がありません（generate_mangatica_episodes）。"
+msgstr ""
+
+msgid "作画ジョブをキューに登録しました。Cron で実行されます。"
+msgstr ""
+
+msgid "作画ジョブを登録できませんでした。"
+msgstr ""
+
+msgid "作画モードの指定が不正です。"
+msgstr ""
+
+msgid "作画状況"
+msgstr ""
+
+msgid "保存"
+msgstr ""
+
+msgid "保存して再合成"
+msgstr ""
+
+msgid "保存して検証"
+msgstr ""
+
+msgid "再検証"
+msgstr ""
+
+msgid "再検証を実行しました。"
+msgstr ""
+
+msgid "再生成（作画済みも作り直す）"
+msgstr ""
+
+msgid "出力できるページ画像がありません。先に作画とページ合成を実行してください。"
+msgstr ""
+
+msgid "制作は停止中です。自動運営画面で再開してから実行してください。"
+msgstr ""
+
+msgid "吹き出し 上 (y)"
+msgstr ""
+
+msgid "吹き出し 左 (x)"
+msgstr ""
+
+msgid "吹き出し 幅 (w)"
+msgstr ""
+
+msgid "吹き出し 高さ (h)"
+msgstr ""
+
+msgid "対象のエピソードが見つかりません。"
+msgstr ""
+
+msgid "対象コマ番号（コマ作画の部分再生成）"
+msgstr ""
+
+msgid "左 (x)"
+msgstr ""
+
+msgid "幅 (w)"
+msgstr ""
+
+msgid "方式: %1$s・コマ %2$d / %3$d・ページ %4$d・表紙 %5$s"
+msgstr ""
+
+msgid "既定のレイアウトに戻す（このエピソードの上書きを削除）"
+msgstr ""
+
+msgid "最終エラー"
+msgstr ""
+
+msgid "最終確認（有効）"
+msgstr ""
+
+msgid "最終試行"
+msgstr ""
+
+msgid "有効"
+msgstr ""
+
+msgid "有効期限"
+msgstr ""
+
+msgid "期限を確認できません"
+msgstr ""
+
+msgid "期限切れ"
+msgstr ""
+
+msgid "未作画"
+msgstr ""
+
+msgid "未設定"
+msgstr ""
+
+msgid "状態"
+msgstr ""
+
+msgid "画像の出力:"
+msgstr ""
+
+msgid "画像を出力できませんでした。"
+msgstr ""
+
+msgid "禁止事項"
+msgstr ""
+
+msgid "空にして保存するとライセンスキーを削除します。ライセンスキーは販売サイトの契約情報に記載されています。"
+msgstr ""
+
+msgid "第%d話"
+msgstr ""
+
+msgid "編集できる人物がありません。先に Core で人物を登録してください。"
+msgstr ""
+
+msgid "縦読み（1列）"
+msgstr ""
+
+msgid "自動（作品形式に合わせる）"
+msgstr ""
+
+msgid "自由レイアウト（行ごとのコマ数を指定）"
+msgstr ""
+
+msgid "行ごとのコマ数（自由レイアウト時・例: 2,2）"
+msgstr ""
+
+msgid "衣装"
+msgstr ""
+
+msgid "表情"
+msgstr ""
+
+msgid "表紙"
+msgstr ""
+
+msgid "表紙（カバー画像）"
+msgstr ""
+
+msgid "製品"
+msgstr ""
+
+msgid "製品不一致（Art Studio 用のライセンスではありません）"
+msgstr ""
+
+msgid "通常は自動で再検証されます（成功後 1 日 1 回・失敗後 1 時間 1 回）。再契約や更新の直後に確認する場合に使います。"
+msgstr ""
+
+msgid "高さ (h)"
+msgstr ""
+

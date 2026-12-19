@@ -1,0 +1,124 @@
+/* Mangatica Art Studio 管理画面（ライセンス設定の 1 画面のみ） */
+.mangatica-art-studio__desc {
+	max-width: 60em;
+}
+
+.mangatica-art-studio__table {
+	max-width: 760px;
+	margin-bottom: 1.5em;
+}
+
+.mangatica-art-studio__table th {
+	width: 12em;
+}
+
+.mangatica-art-studio form {
+	margin-bottom: 1.5em;
+}
+
+/* 視覚的編集（レイアウトの編集） */
+.mangatica-art-studio__editor-page {
+	margin-bottom: 2em;
+}
+
+.mangatica-art-studio__canvas {
+	position: relative;
+	width: 100%;
+	max-width: 640px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	overflow: hidden;
+	user-select: none;
+	touch-action: none;
+}
+
+.mangatica-art-studio__canvas-bg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: fill;
+	pointer-events: none;
+}
+
+.mangatica-art-studio__box {
+	position: absolute;
+	box-sizing: border-box;
+}
+
+.mangatica-art-studio__box--panel {
+	border: 2px solid #2271b1;
+	background: rgba(34, 113, 177, 0.08);
+	cursor: move;
+}
+
+.mangatica-art-studio__box--panel.is-overridden {
+	border-style: dashed;
+	background: rgba(34, 113, 177, 0.16);
+}
+
+.mangatica-art-studio__box--bubble {
+	border: 2px dashed #d63638;
+	border-radius: 50%;
+	background: rgba(255, 255, 255, 0.7);
+	cursor: move;
+}
+
+.mangatica-art-studio__box--bubble.is-overridden {
+	border-style: solid;
+}
+
+.mangatica-art-studio__box-label {
+	position: absolute;
+	left: 4px;
+	top: 2px;
+	padding: 0 3px;
+	font-size: 11px;
+	background: rgba(255, 255, 255, 0.8);
+	pointer-events: none;
+}
+
+.mangatica-art-studio__bubble-text {
+	display: block;
+	max-height: 100%;
+	padding: 2px;
+	font-size: 10px;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+.mangatica-art-studio__handle {
+	position: absolute;
+	right: 2px;
+	bottom: 2px;
+	width: 14px;
+	height: 14px;
+	padding: 0;
+	margin: 0;
+	border: 1px solid #1d2327;
+	background: #fff;
+	cursor: nwse-resize;
+}
+
+.mangatica-art-studio__fields {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5em 1em;
+	align-items: center;
+	float: none;
+	max-width: 640px;
+	margin: 0.5em 0;
+	padding: 0.3em 0.8em 0.5em;
+	border: 1px solid #dcdcde;
+}
+
+.mangatica-art-studio__fields legend {
+	padding: 0 4px;
+	font-weight: 600;
+}
+
+.mangatica-art-studio__field {
+	display: inline-flex;
+	gap: 0.25em;
+	align-items: center;
+}
