@@ -76,16 +76,16 @@ final class Lettering {
 		$index  = 0;
 		foreach ( $storyboardPanels as $panel ) {
 			++$index;
-			$raw     = is_array( $panel ) && isset( $panel['dialogue'] ) ? (string) $panel['dialogue'] : '';
-			$text    = trim( mb_substr( sanitize_textarea_field( $raw ), 0, self::MAX_TEXT_LENGTH ) );
-			$speaker = self::speakerName( $panel );
+			$raw      = is_array( $panel ) && isset( $panel['dialogue'] ) ? (string) $panel['dialogue'] : '';
+			$text     = trim( mb_substr( sanitize_textarea_field( $raw ), 0, self::MAX_TEXT_LENGTH ) );
+			$position = self::bubblePosition( $panel );
 			$panels[ (string) $index ] = array(
-				'panel_no'  => $index,
-				'text'      => $text,
-				'speaker'   => $speaker,
-				'direction' => $direction,
-				'bubble'    => 'speech',
-				'has_text'  => '' !== $text,
+				'panel_no'        => $index,
+				'text'            => $text,
+				'bubble_position' => $position,
+				'direction'       => $direction,
+				'bubble'          => 'speech',
+				'has_text'        => '' !== $text,
 			);
 		}
 		return array(
@@ -95,27 +95,25 @@ final class Lettering {
 	}
 
 	/**
-	 * セリフの話者名を返す（コマの `speaker` 指定を優先し、無ければ登場人物から作る）。
+	 * 吹き出しの位置指定（コマ内の正規化座標 x / y、0〜1）を返す（未指定・不正なら null）。
+	 *
+	 * ネームのコマに `bubble_x` / `bubble_y` を入れると、その位置（コマ基準・吹き出しの中心）へ
+	 * 吹き出しを置く（話者の近くへ置くための指定）。
 	 *
 	 * @param mixed $panel ネームのコマ。
-	 * @return string
+	 * @return array{x:float,y:float}|null
 	 */
-	private static function speakerName( $panel ): string {
-		if ( ! is_array( $panel ) ) {
-			return '';
+	private static function bubblePosition( $panel ): ?array {
+		if ( ! is_array( $panel ) || ! isset( $panel['bubble_x'], $panel['bubble_y'] ) ) {
+			return null;
 		}
-		$speaker = isset( $panel['speaker'] ) && is_string( $panel['speaker'] ) ? trim( sanitize_text_field( $panel['speaker'] ) ) : '';
-		if ( '' === $speaker && isset( $panel['characters'] ) && is_array( $panel['characters'] ) ) {
-			$names = array();
-			foreach ( $panel['characters'] as $name ) {
-				$name = trim( sanitize_text_field( (string) $name ) );
-				if ( '' !== $name ) {
-					$names[] = $name;
-				}
-			}
-			$speaker = implode( '・', array_slice( $names, 0, 2 ) );
+		if ( ! is_numeric( $panel['bubble_x'] ) || ! is_numeric( $panel['bubble_y'] ) ) {
+			return null;
 		}
-		return mb_substr( $speaker, 0, 20 );
+		return array(
+			'x' => max( 0.0, min( 1.0, (float) $panel['bubble_x'] ) ),
+			'y' => max( 0.0, min( 1.0, (float) $panel['bubble_y'] ) ),
+		);
 	}
 
 	/**
@@ -349,10 +347,6 @@ final class Lettering {
 				$failed = true;
 				continue;
 			}
-			$speaker = isset( $entry['speaker'] ) ? trim( (string) $entry['speaker'] ) : '';
-			if ( '' !== $speaker ) {
-				self::drawSpeakerLabel( $image, $font, $size, $bubble, $speaker, $black, $white, isset( $rects[ $panelNo ] ) ? $rects[ $panelNo ] : array() );
-			}
 			++$drawn;
 		}
 
@@ -398,7 +392,8 @@ final class Lettering {
 				? (string) $entry['direction']
 				: $direction;
 			$box              = $boxes[ (string) $panelNo ] ?? $boxes[ $panelNo ] ?? null;
-			$list[ $panelNo ] = self::effectiveBubbleRect( $rects[ $panelNo ], $reading, is_array( $box ) ? $box : null, $text, $itemDirection );
+			$position         = is_array( $entry ) && isset( $entry['bubble_position'] ) && is_array( $entry['bubble_position'] ) ? $entry['bubble_position'] : null;
+			$list[ $panelNo ] = self::effectiveBubbleRect( $rects[ $panelNo ], $reading, is_array( $box ) ? $box : null, $text, $itemDirection, $position );
 		}
 		return $list;
 	}
@@ -411,7 +406,7 @@ final class Lettering {
 	 * @param array|null $box       吹き出しの箱（コマ基準の正規化座標 x / y / w / h）。
 	 * @return array{x:float,y:float,w:float,h:float}
 	 */
-	public static function effectiveBubbleRect( array $panelRect, string $reading, $box = null, string $text = '', string $direction = '' ): array {
+	public static function effectiveBubbleRect( array $panelRect, string $reading, $box = null, string $text = '', string $direction = '', $position = null ): array {
 		if ( is_array( $box ) && isset( $box['x'], $box['y'], $box['w'], $box['h'] ) ) {
 			$numeric = true;
 			foreach ( array( 'x', 'y', 'w', 'h' ) as $key ) {
@@ -423,10 +418,20 @@ final class Lettering {
 				return self::boxToPixel( $panelRect, $box );
 			}
 		}
-		if ( '' !== trim( $text ) ) {
-			return self::bubbleRectForText( $panelRect, $reading, $text, '' !== $direction ? $direction : self::DIRECTION_VERTICAL );
+		$rect = '' !== trim( $text ) ? self::bubbleRectForText( $panelRect, $reading, $text, '' !== $direction ? $direction : self::DIRECTION_VERTICAL ) : self::bubbleRect( $panelRect, $reading );
+		// ネームの吹き出し位置指定（コマ内の正規化座標）があれば、その点を中心に置く（コマ内へクランプ）。
+		if ( is_array( $position ) && isset( $position['x'], $position['y'] ) && is_numeric( $position['x'] ) && is_numeric( $position['y'] ) ) {
+			$px  = (float) ( $panelRect['x'] ?? 0 );
+			$py  = (float) ( $panelRect['y'] ?? 0 );
+			$pw  = max( 1.0, (float) ( $panelRect['w'] ?? 1 ) );
+			$ph  = max( 1.0, (float) ( $panelRect['h'] ?? 1 ) );
+			$pad = max( 4.0, min( $pw, $ph ) * 0.05 );
+			$ax  = $px + max( 0.0, min( 1.0, (float) $position['x'] ) ) * $pw;
+			$ay  = $py + max( 0.0, min( 1.0, (float) $position['y'] ) ) * $ph;
+			$rect['x'] = max( $px + $pad, min( $ax - ( $rect['w'] / 2 ), $px + $pw - $rect['w'] - $pad ) );
+			$rect['y'] = max( $py + $pad, min( $ay - ( $rect['h'] / 2 ), $py + $ph - $rect['h'] - $pad ) );
 		}
-		return self::bubbleRect( $panelRect, $reading );
+		return $rect;
 	}
 
 	/**
@@ -725,48 +730,6 @@ final class Lettering {
 			$lines[] = $line;
 		}
 		return $lines;
-	}
-
-	/**
-	 * 吹き出しの上に話者名のラベルを描く（誰のセリフか分かるようにする）。
-	 *
-	 * @param \GdImage $image      画像。
-	 * @param string   $font       フォントパス。
-	 * @param int      $size       本文のフォントサイズ。
-	 * @param array    $bubble     吹き出しのピクセル矩形。
-	 * @param string   $speaker    話者名。
-	 * @param int      $color      線・文字の色。
-	 * @param int      $background 背景色。
-	 * @param array    $panelRect  コマのピクセル矩形（はみ出し防止。無ければ空）。
-	 * @return bool 描画できたか。
-	 */
-	private static function drawSpeakerLabel( $image, string $font, int $size, array $bubble, string $speaker, int $color, int $background, array $panelRect = array() ): bool {
-		$labelSize = max( 8, $size - 4 );
-		$bbox      = @imagettfbbox( $labelSize, 0, $font, $speaker ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- 不正フォントは false で判定する。
-		if ( false === $bbox ) {
-			return false;
-		}
-		$textW  = (int) max( 1, abs( $bbox[2] - $bbox[0] ) );
-		$labelW = $textW + 10;
-		$labelH = $labelSize + 8;
-		$x      = (int) round( $bubble['x'] + 2 );
-		$y      = (int) round( $bubble['y'] - $labelH + 2 );
-		if ( ! empty( $panelRect ) ) {
-			$px = (float) ( $panelRect['x'] ?? 0 );
-			$py = (float) ( $panelRect['y'] ?? 0 );
-			$pw = (float) ( $panelRect['w'] ?? 0 );
-			$ph = (float) ( $panelRect['h'] ?? 0 );
-			if ( $pw > 0 && $ph > 0 ) {
-				$x = (int) max( $px + 2, min( $x, $px + $pw - $labelW - 2 ) );
-				$y = (int) max( $py + 2, min( $y, $py + $ph - $labelH - 2 ) );
-			}
-		}
-		imagefilledrectangle( $image, $x, $y, $x + $labelW, $y + $labelH, $background );
-		imagerectangle( $image, $x, $y, $x + $labelW, $y + $labelH, $color );
-		if ( false === @imagettftext( $image, $labelSize, 0, $x + 5, $y + $labelSize + 3, $color, $font, $speaker ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- 不正フォントは false で判定する。
-			return false;
-		}
-		return true;
 	}
 
 	/**

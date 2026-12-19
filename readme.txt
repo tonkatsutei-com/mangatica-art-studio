@@ -4,7 +4,7 @@ Requires at least: 7.0
 Tested up to: 7.2
 Requires PHP: 8.3
 Requires Plugins: mangatica-core
-Stable tag: 0.11.3
+Stable tag: 0.12.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -83,6 +83,11 @@ The license is valid only when the returned product is `art-studio` and today's 
 Updates are shown on the standard WordPress Plugins screen through Plugin Update Checker (bundled under `lib/plugin-update-checker/`, v5.7). The plugin checks the public GitHub release repository (`tonkatsutei-com/mangatica-art-studio`, `main` branch) at most once every 12 hours and installs the GitHub-generated ZIP archive. The version is read from the plugin header (`Version:`) in the repository. Updates are offered regardless of the license state.
 
 == Changelog ==
+
+= 0.12.0 =
+* Speech bubbles can now be placed toward the speaker: storyboard panels may specify `bubble_x` and `bubble_y` (normalized 0-1 inside the panel) to place the bubble centered at that point. Without these keys the previous auto sizing and top-right placement are used; manual bubble overrides (visual editing) still take priority and the editor shows the same placement.
+* Removed the speaker name labels added in 0.11.3 (bubbles are now positioned toward the speaker instead).
+* No changes to the license, update delivery, or stored drawing data.
 
 = 0.11.3 =
 * Speaker name labels: each speech bubble now shows a small speaker label above the bubble so it is clear who is speaking even though bubbles are placed in the same corner of every panel. The speaker is taken from the storyboard panel `speaker` field when present, otherwise from the panel characters (up to two names joined with a middle dot).
