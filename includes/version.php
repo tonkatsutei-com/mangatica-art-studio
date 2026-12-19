@@ -19,5 +19,5 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 if ( ! defined( 'MANGATICA_ART_STUDIO_VERSION' ) ) {
-	define( 'MANGATICA_ART_STUDIO_VERSION', '0.7.0' );
+	define( 'MANGATICA_ART_STUDIO_VERSION', '0.10.0' );
 }

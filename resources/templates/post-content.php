@@ -1,0 +1,36 @@
+<?php
+/**
+ * Art Studio の投稿本文テンプレート（A-5）。
+ *
+ * 実行コード（PostPublisher）がエスケープ済みの値を渡す。テンプレートは構造のみを持つ。
+ *
+ * @package Mangatica\ArtStudio
+ *
+ * @var array  $pages     ページ画像一覧（url / alt とも実行コードがエスケープ済み）。
+ * @var string $summary   概要（esc_html 済み）。
+ * @var array  $dialogues セリフ一覧（label / text とも esc_html 済み）。
+ * @var string $notice    注意書き（esc_html 済み）。
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- 動的な値は PostPublisher がエスケープ済み。
+?>
+<?php foreach ( $pages as $mangatica_page ) : ?>
+<figure class="wp-block-image size-large">
+	<img src="<?php echo $mangatica_page['url']; ?>" alt="<?php echo $mangatica_page['alt']; ?>" />
+</figure>
+<?php endforeach; ?>
+<?php if ( '' !== $summary ) : ?>
+<p><?php echo $summary; ?></p>
+<?php endif; ?>
+<?php if ( ! empty( $dialogues ) ) : ?>
+<ul class="mangatica-dialogues">
+<?php foreach ( $dialogues as $mangatica_dialogue ) : ?>
+	<li><strong><?php echo $mangatica_dialogue['label']; ?></strong>: <?php echo $mangatica_dialogue['text']; ?></li>
+<?php endforeach; ?>
+</ul>
+<?php endif; ?>
+<p><small><?php echo $notice; ?></small></p>

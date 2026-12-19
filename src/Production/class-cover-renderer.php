@@ -88,7 +88,11 @@ final class CoverRenderer {
 		if ( Settings::areImageDimensionsEnabled() ) {
 			$gatewayOptions['dimensions'] = PageLayout::dimensions( PageLayout::LAYOUT_SINGLE, array() );
 		}
-		$writer = static function ( array $read ) use ( $work, $episodeId, $job, $generation, $prompt ) {
+		// 登場人物の基準画像（image.reference）を参照画像として渡す（該当なし・無効時は元のまま）。
+		$referenceNames = ReferenceImages::namesInPanels( $panels );
+		$gatewayOptions = ReferenceImages::attach( $gatewayOptions, $sheets, $referenceNames );
+		$referenceCount = isset( $gatewayOptions['files'] ) && is_array( $gatewayOptions['files'] ) ? count( $gatewayOptions['files'] ) : 0;
+		$writer = static function ( array $read ) use ( $work, $episodeId, $job, $generation, $prompt, $referenceCount ) {
 			return AssetWriter::saveImage(
 				$read['bytes'],
 				$read['ext'],
@@ -98,11 +102,12 @@ final class CoverRenderer {
 					'asset_type' => 'artstudio_cover',
 					'name'       => sprintf( 'episode-%d-cover', $episodeId ),
 					'metadata'   => array(
-						'episode_id'  => $episodeId,
-						'job_id'      => (int) ( $job['id'] ?? 0 ),
-						'generation'  => $generation,
-						'layout'      => 'cover',
-						'prompt_hash' => sha1( $prompt ),
+						'episode_id'      => $episodeId,
+						'job_id'          => (int) ( $job['id'] ?? 0 ),
+						'generation'      => $generation,
+						'layout'          => 'cover',
+						'prompt_hash'     => sha1( $prompt ),
+						'reference_count' => $referenceCount,
 					),
 					'source'     => 'ai',
 				)

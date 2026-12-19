@@ -10,6 +10,7 @@ namespace Mangatica\ArtStudio\System;
 use Mangatica\ArtStudio\Admin\AdminPage;
 use Mangatica\ArtStudio\License\Capabilities;
 use Mangatica\ArtStudio\Production\CoverRenderer;
+use Mangatica\ArtStudio\Production\Evaluation;
 use Mangatica\ArtStudio\Production\PageComposer;
 use Mangatica\ArtStudio\Production\PageRenderer;
 use Mangatica\ArtStudio\Production\PanelRenderer;
@@ -88,6 +89,11 @@ class Bootstrap {
 	public const TASK_COVER_RENDER = 'artstudio.render.cover';
 
 	/**
+	 * AI 品質評価の工程タスク ID。
+	 */
+	public const TASK_EVALUATE = 'artstudio.evaluate';
+
+	/**
 	 * Art Studio のワークフロー ID。
 	 */
 	public const WORKFLOW_ID    = 'artstudio.page';
@@ -145,6 +151,9 @@ class Bootstrap {
 		// 表紙（カバー画像・EXT-A02）。
 		TaskRegistry::register( new Task( self::TASK_COVER_RENDER, 1, 'image.generate', null, '{{artwork_prompt}}', 1 ) );
 		TaskHandlers::register( self::TASK_COVER_RENDER, array( CoverRenderer::class, 'render' ) );
+		// AI 品質評価（合成済みページの画像分析・EXT-A05）。
+		TaskRegistry::register( new Task( self::TASK_EVALUATE, 1, 'image.analyze', Evaluation::schema(), Evaluation::prompt(), 1 ) );
+		TaskHandlers::register( self::TASK_EVALUATE, array( Evaluation::class, 'evaluate' ) );
 
 		// ワークフロー（ネーム・脚本は Core 側で作成済みの前提。Art Studio の工程だけを宣言する）。
 		WorkflowRegistry::register( self::WORKFLOW_ID, array( self::TASK_PAGE_RENDER ), self::EXTENSION_ID );
@@ -211,6 +220,9 @@ class Bootstrap {
 		}
 		if ( ! isset( $table[ self::TASK_COVER_RENDER ] ) ) {
 			$table[ self::TASK_COVER_RENDER ] = 0.04;
+		}
+		if ( ! isset( $table[ self::TASK_EVALUATE ] ) ) {
+			$table[ self::TASK_EVALUATE ] = 0.005;
 		}
 		return $table;
 	}

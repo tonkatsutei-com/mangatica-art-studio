@@ -91,7 +91,22 @@ final class Pipeline {
 	}
 
 	/**
-	 * コマ作画の成功後に、更新されたページの合成ジョブを自動登録する。
+	 * AI 品質評価（artstudio.evaluate）のジョブを登録する（EXT-A05）。
+	 *
+	 * @param int   $episodeId エピソード ID。
+	 * @param array $options   入力（未使用の予備）。
+	 * @return int|\WP_Error ジョブ ID。
+	 */
+	public static function enqueueEvaluation( int $episodeId, array $options = array() ) {
+		$episode = self::guard( $episodeId );
+		if ( is_wp_error( $episode ) ) {
+			return $episode;
+		}
+		return self::createJob( $episode, Evaluation::TASK_ID, RenderOptions::jobInput( $options ), 'artstudio:evaluate' );
+	}
+
+	/**
+	 * ジョブ成功時の連鎖（コマ作画 → ページ合成、ページ作画・ページ合成 → AI 品質評価）。
 	 *
 	 * @param int   $jobId  ジョブ ID。
 	 * @param array $job    ジョブ行。
@@ -102,14 +117,40 @@ final class Pipeline {
 		if ( ! $result instanceof TaskResult || ! $result->success ) {
 			return;
 		}
-		if ( PanelRenderer::TASK_ID !== (string) ( $job['job_type'] ?? '' ) ) {
+		$type  = (string) ( $job['job_type'] ?? '' );
+		$input = self::jobInput( $job );
+		if ( PanelRenderer::TASK_ID === $type ) {
+			self::afterPanelSucceeded( $jobId, $job, $input );
 			return;
 		}
-		$input = array();
+		if ( PageComposer::TASK_ID === $type || PageRenderer::TASK_ID === $type ) {
+			self::afterPagesSucceeded( $jobId, $job, $input, $result );
+		}
+	}
+
+	/**
+	 * ジョブの入力データ（JSON）を配列へ復元する。
+	 *
+	 * @param array $job ジョブ行。
+	 * @return array
+	 */
+	private static function jobInput( array $job ): array {
 		if ( isset( $job['input_data'] ) && is_string( $job['input_data'] ) && '' !== $job['input_data'] ) {
 			$decoded = json_decode( $job['input_data'], true );
-			$input   = is_array( $decoded ) ? $decoded : array();
+			return is_array( $decoded ) ? $decoded : array();
 		}
+		return array();
+	}
+
+	/**
+	 * コマ作画の成功後に、更新されたページの合成ジョブを自動登録する。
+	 *
+	 * @param int   $jobId ジョブ ID。
+	 * @param array $job   ジョブ行。
+	 * @param array $input 入力。
+	 * @return void
+	 */
+	private static function afterPanelSucceeded( int $jobId, array $job, array $input ): void {
 		if ( isset( $input['compose'] ) && in_array( $input['compose'], array( false, 0, '0', 'false' ), true ) ) {
 			return;
 		}
@@ -142,6 +183,61 @@ final class Pipeline {
 			return;
 		}
 		Logger::info( 'production', 'artstudio_compose_enqueued', 'コマ再生成に伴いページ合成ジョブを登録しました。', array( 'pages' => implode( ',', $pages ) ), array( 'episode_id' => $episodeId, 'job_id' => (int) $composeId ) );
+	}
+
+	/**
+	 * ページ作画（方式 B）・ページ合成の成功後に、AI 品質評価のジョブを自動登録する。
+	 *
+	 * - 入力 `evaluate=false`、フィルタ `mangatica_art_studio_auto_evaluate`、設定 `ai_review_enabled` のいずれかで抑止できる。
+	 * - ページ作画は方式 B（mode=page）のみ対象。ハイブリッドのベース画像はページ合成の後に評価する。
+	 *
+	 * @param int        $jobId  ジョブ ID。
+	 * @param array      $job    ジョブ行。
+	 * @param array      $input  入力。
+	 * @param TaskResult $result 実行結果。
+	 * @return void
+	 */
+	private static function afterPagesSucceeded( int $jobId, array $job, array $input, TaskResult $result ): void {
+		if ( isset( $input['evaluate'] ) && in_array( $input['evaluate'], array( false, 0, '0', 'false' ), true ) ) {
+			return;
+		}
+		if ( ! Settings::isAiReviewEnabled() ) {
+			return;
+		}
+		if ( ! (bool) apply_filters( 'mangatica_art_studio_auto_evaluate', true, $job, $result ) ) {
+			return;
+		}
+		$data = is_array( $result->data ) ? $result->data : array();
+		if ( ! empty( $data['skipped'] ) ) {
+			return;
+		}
+		if ( PageRenderer::TASK_ID === (string) ( $job['job_type'] ?? '' ) && 'page' !== (string) ( $data['mode'] ?? '' ) ) {
+			return;
+		}
+		$pages = RenderOptions::intList( $data['pages'] ?? array() );
+		if ( empty( $pages ) ) {
+			return;
+		}
+		$episodeId = isset( $job['episode_id'] ) ? (int) $job['episode_id'] : 0;
+		if ( $episodeId <= 0 ) {
+			return;
+		}
+		$episode = EpisodeRepository::get( $episodeId );
+		if ( ! $episode ) {
+			return;
+		}
+		$evaluationId = self::createJob(
+			$episode,
+			Evaluation::TASK_ID,
+			array( 'pages' => $pages ),
+			sprintf( 'artstudio:evaluate:job%d', $jobId ),
+			$jobId
+		);
+		if ( is_wp_error( $evaluationId ) ) {
+			Logger::warning( 'production', 'artstudio_evaluate_enqueue_failed', $evaluationId->get_error_message(), array(), array( 'episode_id' => $episodeId ) );
+			return;
+		}
+		Logger::info( 'production', 'artstudio_evaluate_enqueued', 'ページの作画・合成に伴い AI 品質評価ジョブを登録しました。', array( 'pages' => implode( ',', $pages ) ), array( 'episode_id' => $episodeId, 'job_id' => (int) $evaluationId ) );
 	}
 
 	/**

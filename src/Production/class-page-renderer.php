@@ -129,7 +129,11 @@ final class PageRenderer {
 			$prompt         = PromptBuilder::page( $snapshot, $pageData, $panels, $sheets, $source );
 			$gatewayOptions = self::gatewayOptions( $layoutOptions, (string) $plan['layout'] );
 			$panelNumbers   = isset( $pageData['panel_numbers'] ) && is_array( $pageData['panel_numbers'] ) ? array_map( 'intval', $pageData['panel_numbers'] ) : array();
-			$writer         = static function ( array $read ) use ( $work, $episodeId, $job, $generation, $prompt, $pageNo, $plan, $panelNumbers, $baseMode ) {
+			// ページに登場する人物の基準画像（image.reference）を参照画像として渡す（該当なし・無効時は元のまま）。
+			$referenceNames = ReferenceImages::namesInPanels( $panels, $panelNumbers );
+			$gatewayOptions = ReferenceImages::attach( $gatewayOptions, $sheets, $referenceNames );
+			$referenceCount = isset( $gatewayOptions['files'] ) && is_array( $gatewayOptions['files'] ) ? count( $gatewayOptions['files'] ) : 0;
+			$writer         = static function ( array $read ) use ( $work, $episodeId, $job, $generation, $prompt, $pageNo, $plan, $panelNumbers, $baseMode, $referenceCount ) {
 				return AssetWriter::saveImage(
 					$read['bytes'],
 					$read['ext'],
@@ -139,15 +143,16 @@ final class PageRenderer {
 						'asset_type' => 'artstudio_page',
 						'name'       => sprintf( 'episode-%d-page-%d', $episodeId, $pageNo ),
 						'metadata'   => array(
-							'episode_id'    => $episodeId,
-							'job_id'        => (int) ( $job['id'] ?? 0 ),
-							'generation'    => $generation,
-							'page_no'       => $pageNo,
-							'layout'        => (string) $plan['layout'],
-							'reading'       => (string) $plan['reading'],
-							'render_mode'   => $baseMode,
-							'panel_numbers' => $panelNumbers,
-							'prompt_hash'   => sha1( $prompt ),
+							'episode_id'      => $episodeId,
+							'job_id'          => (int) ( $job['id'] ?? 0 ),
+							'generation'      => $generation,
+							'page_no'         => $pageNo,
+							'layout'          => (string) $plan['layout'],
+							'reading'         => (string) $plan['reading'],
+							'render_mode'     => $baseMode,
+							'panel_numbers'   => $panelNumbers,
+							'prompt_hash'     => sha1( $prompt ),
+							'reference_count' => $referenceCount,
 						),
 						'source'     => 'ai',
 					)

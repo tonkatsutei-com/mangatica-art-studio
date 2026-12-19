@@ -1,7 +1,7 @@
 # Copyright (C) Mangatica
 msgid ""
 msgstr ""
-"Project-Id-Version: Mangatica Art Studio 0.7.0\n"
+"Project-Id-Version: Mangatica Art Studio 0.10.0\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -13,6 +13,62 @@ msgstr ""
 msgid "4コマ（2×2・右開き）"
 msgstr ""
 
+msgid "AI 品質評価:"
+msgstr ""
+
+msgid "AI 品質評価: スキップ"
+msgstr ""
+
+#. translators: %s: reason.
+msgid "AI 品質評価: スキップ（%s）"
+msgstr ""
+
+msgid "AI 品質評価: 不合格"
+msgstr ""
+
+#. translators: %d: score.
+msgid "AI 品質評価: 不合格（%d 点）"
+msgstr ""
+
+msgid "AI 品質評価: 合格"
+msgstr ""
+
+#. translators: %d: score.
+msgid "AI 品質評価: 合格（%d 点）"
+msgstr ""
+
+msgid "AI 品質評価: 未実施"
+msgstr ""
+
+msgid "AI 品質評価: 未確認"
+msgstr ""
+
+#. translators: %s: reason.
+msgid "AI 品質評価: 未確認（%s）"
+msgstr ""
+
+msgid "AI 品質評価: 警告"
+msgstr ""
+
+#. translators: %d: score.
+msgid "AI 品質評価: 警告（%d 点）"
+msgstr ""
+
+msgid "AI 品質評価が無効"
+msgstr ""
+
+msgid "AI 品質評価のジョブをキューに登録しました。Cron で実行されます。"
+msgstr ""
+
+msgid "AI 品質評価のジョブを登録できませんでした。"
+msgstr ""
+
+msgid "AI 品質評価を実行"
+msgstr ""
+
+msgid "AI 未接続"
+msgstr ""
+
 msgid "Art Studio のライセンスが有効ではありません。ライセンスを確認してください。"
 msgstr ""
 
@@ -20,6 +76,12 @@ msgid "Art Studio の利用には、販売サイトで発行されたライセ�
 msgstr ""
 
 msgid "Art Studio ライセンス"
+msgstr ""
+
+msgid "Asset Library を表示する権限がありません（edit_mangatica_work）。"
+msgstr ""
+
+msgid "Asset Library（素材の一覧・再利用）"
 msgstr ""
 
 msgid "Character Sheet"
@@ -35,6 +97,9 @@ msgid "Character Sheet を保存できませんでした。"
 msgstr ""
 
 msgid "Character Sheet を編集する権限がありません（edit_mangatica_work）。"
+msgstr ""
+
+msgid "ID"
 msgstr ""
 
 msgid "Mangatica Art Studio"
@@ -94,6 +159,9 @@ msgstr ""
 msgid "コマ作画（コマごとに生成し合成）"
 msgstr ""
 
+msgid "タスク未登録"
+msgstr ""
+
 msgid "ネームがありません。先に Core でネームを生成してください。"
 msgstr ""
 
@@ -101,6 +169,12 @@ msgid "ハイブリッド"
 msgstr ""
 
 msgid "ハイブリッドのベース作画（上からコマだけ再生成）"
+msgstr ""
+
+msgid "ファイルあり"
+msgstr ""
+
+msgid "ファイルなし"
 msgstr ""
 
 msgid "プレビュー画像が見つかりません。"
@@ -117,6 +191,12 @@ msgid "ページ作画（1ページを一括生成）"
 msgstr ""
 
 msgid "ページ合成のみ（再合成）"
+msgstr ""
+
+msgid "ページ未合成"
+msgstr ""
+
+msgid "ページ画像なし"
 msgstr ""
 
 msgid "ページ番号が不正です。"
@@ -173,6 +253,15 @@ msgstr ""
 msgid "上 (y)"
 msgstr ""
 
+msgid "下書き"
+msgstr ""
+
+msgid "予算不足"
+msgstr ""
+
+msgid "予約公開"
+msgstr ""
+
 msgid "人物"
 msgstr ""
 
@@ -185,7 +274,19 @@ msgstr ""
 msgid "今すぐ再検証"
 msgstr ""
 
+msgid "作品がありません。先に Core で作品を登録してください。"
+msgstr ""
+
+msgid "作品の素材（基準画像・コマ作画・ページ・表紙）を新しい順に一覧します。ファイル付きの既存素材は、同じ作品の人物の基準画像（character_reference）として再利用できます（ファイルは複製せず、同じ画像を参照します）。"
+msgstr ""
+
+msgid "作成日時（UTC）"
+msgstr ""
+
 msgid "作画できるエピソードがありません。先に Core でネームを生成してください。"
+msgstr ""
+
+msgid "作画では登場人物の基準画像（参照画像）を AI に渡します。ページの作画・合成の後には AI 品質評価（artstudio.evaluate）を自動で実行し、結果をエピソードごとに表示します（AI 品質評価が無効な場合は実行しません）。"
 msgstr ""
 
 msgid "作画の実行"
@@ -218,6 +319,12 @@ msgstr ""
 msgid "保存して検証"
 msgstr ""
 
+msgid "公開"
+msgstr ""
+
+msgid "再利用"
+msgstr ""
+
 msgid "再検証"
 msgstr ""
 
@@ -233,6 +340,15 @@ msgstr ""
 msgid "制作は停止中です。自動運営画面で再開してから実行してください。"
 msgstr ""
 
+msgid "合成済みのページは、画像の出力（ZIP／個別）と標準投稿（下書き既定・公開は明示時のみ）に使えます。投稿は Core の自動投稿とは別に Art Studio の投稿として作成されます。"
+msgstr ""
+
+msgid "合成済みページから投稿を作成しました（下書き）。"
+msgstr ""
+
+msgid "名前"
+msgstr ""
+
 msgid "吹き出し 上 (y)"
 msgstr ""
 
@@ -245,6 +361,12 @@ msgstr ""
 msgid "吹き出し 高さ (h)"
 msgstr ""
 
+msgid "基準画像として再利用"
+msgstr ""
+
+msgid "基準画像にする人物"
+msgstr ""
+
 msgid "対象のエピソードが見つかりません。"
 msgstr ""
 
@@ -255,6 +377,33 @@ msgid "左 (x)"
 msgstr ""
 
 msgid "幅 (w)"
+msgstr ""
+
+msgid "承認待ち"
+msgstr ""
+
+msgid "投稿:"
+msgstr ""
+
+msgid "投稿の内容を更新しました（下書き）。"
+msgstr ""
+
+msgid "投稿は最新の内容です（変更はありません）。"
+msgstr ""
+
+msgid "投稿を作成"
+msgstr ""
+
+msgid "投稿を作成できませんでした。"
+msgstr ""
+
+msgid "投稿を作成・公開しました。"
+msgstr ""
+
+msgid "投稿を更新"
+msgstr ""
+
+msgid "投稿を編集"
 msgstr ""
 
 msgid "方式: %1$s・コマ %2$d / %3$d・ページ %4$d・表紙 %5$s"
@@ -299,13 +448,32 @@ msgstr ""
 msgid "画像を出力できませんでした。"
 msgstr ""
 
+msgid "画像分析に対応していない"
+msgstr ""
+
 msgid "禁止事項"
+msgstr ""
+
+msgid "種別"
 msgstr ""
 
 msgid "空にして保存するとライセンスキーを削除します。ライセンスキーは販売サイトの契約情報に記載されています。"
 msgstr ""
 
 msgid "第%d話"
+msgstr ""
+
+#. translators: 1: total assets, 2: assets with files.
+msgid "素材 %1$d 件（ファイルあり %2$d 件）"
+msgstr ""
+
+msgid "素材がありません。"
+msgstr ""
+
+msgid "素材を人物の基準画像として再利用しました。"
+msgstr ""
+
+msgid "素材を基準画像として再利用できませんでした。"
 msgstr ""
 
 msgid "編集できる人物がありません。先に Core で人物を登録してください。"
@@ -344,6 +512,15 @@ msgstr ""
 msgid "通常は自動で再検証されます（成功後 1 日 1 回・失敗後 1 時間 1 回）。再契約や更新の直後に確認する場合に使います。"
 msgstr ""
 
+msgid "非公開"
+msgstr ""
+
 msgid "高さ (h)"
+msgstr ""
+
+msgid "（ページ更新後のため再評価が必要）"
+msgstr ""
+
+msgid "（名前なし）"
 msgstr ""
 

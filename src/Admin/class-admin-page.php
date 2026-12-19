@@ -7,12 +7,15 @@
 
 namespace Mangatica\ArtStudio\Admin;
 
+use Mangatica\ArtStudio\Asset\AssetLibrary;
 use Mangatica\ArtStudio\Character\CharacterSheet;
 use Mangatica\ArtStudio\Layout\PageLayout;
 use Mangatica\ArtStudio\License\Capabilities;
 use Mangatica\ArtStudio\License\Status;
+use Mangatica\ArtStudio\Production\Evaluation;
 use Mangatica\ArtStudio\Production\PageExporter;
 use Mangatica\ArtStudio\Production\Pipeline;
+use Mangatica\ArtStudio\Production\PostPublisher;
 use Mangatica\ArtStudio\Production\RenderState;
 use Mangatica\ArtStudio\Production\VisualEditor;
 use Mangatica\Character\CharacterRepository;
@@ -77,6 +80,21 @@ final class AdminPage {
 	public const ACTION_PREVIEW = 'mangatica_art_studio_preview';
 
 	/**
+	 * Asset Library（既存素材の基準画像への再利用）の admin-post アクション。
+	 */
+	public const ACTION_ASSET_REUSE = 'mangatica_art_studio_asset_reuse';
+
+	/**
+	 * 投稿作成（合成ページの標準投稿・公開用 Media への連携）の admin-post アクション。
+	 */
+	public const ACTION_POST = 'mangatica_art_studio_create_post';
+
+	/**
+	 * AI 品質評価（artstudio.evaluate）のキュー登録の admin-post アクション。
+	 */
+	public const ACTION_EVALUATE = 'mangatica_art_studio_evaluate';
+
+	/**
 	 * 必要なケイパビリティ（Core の権限モデル）。
 	 */
 	public const CAPABILITY = 'manage_mangatica_licenses';
@@ -102,6 +120,16 @@ final class AdminPage {
 	public const CAP_EDITOR = 'edit_mangatica_episodes';
 
 	/**
+	 * 投稿の作成（下書き）に必要なケイパビリティ（Core のエピソード編集と同じ）。
+	 */
+	public const CAP_POST = 'edit_mangatica_episodes';
+
+	/**
+	 * 公開として投稿するときに必要なケイパビリティ（Core の投稿公開と同じ）。
+	 */
+	public const CAP_PUBLISH = 'publish_mangatica_episodes';
+
+	/**
 	 * フックを登録する。
 	 *
 	 * @return void
@@ -111,8 +139,11 @@ final class AdminPage {
 		add_action( 'admin_post_' . self::ACTION_SAVE, array( __CLASS__, 'handleSave' ) );
 		add_action( 'admin_post_' . self::ACTION_REFRESH, array( __CLASS__, 'handleRefresh' ) );
 		add_action( 'admin_post_' . self::ACTION_RENDER, array( __CLASS__, 'handleRender' ) );
+		add_action( 'admin_post_' . self::ACTION_EVALUATE, array( __CLASS__, 'handleEvaluate' ) );
 		add_action( 'admin_post_' . self::ACTION_EXPORT, array( __CLASS__, 'handleExport' ) );
 		add_action( 'admin_post_' . self::ACTION_SHEET, array( __CLASS__, 'handleSheet' ) );
+		add_action( 'admin_post_' . self::ACTION_ASSET_REUSE, array( __CLASS__, 'handleAssetReuse' ) );
+		add_action( 'admin_post_' . self::ACTION_POST, array( __CLASS__, 'handlePost' ) );
 		add_action( 'admin_post_' . self::ACTION_LAYOUT, array( __CLASS__, 'handleLayout' ) );
 		add_action( 'admin_post_' . self::ACTION_LAYOUT_RESET, array( __CLASS__, 'handleLayoutReset' ) );
 		add_action( 'admin_post_' . self::ACTION_PREVIEW, array( __CLASS__, 'handlePreview' ) );
@@ -289,6 +320,32 @@ final class AdminPage {
 	}
 
 	/**
+	 * AI 品質評価のジョブを登録する（admin-post・EXT-A05）。
+	 *
+	 * @return void
+	 */
+	public static function handleEvaluate(): void {
+		if ( ! current_user_can( self::CAP_RENDER ) ) {
+			wp_die( esc_html__( 'この操作を行う権限がありません。', 'mangatica-art-studio' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( self::ACTION_EVALUATE );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- check_admin_referer で検証済み。
+		$episodeId = isset( $_POST['mangatica_episode_id'] ) ? absint( wp_unslash( (string) $_POST['mangatica_episode_id'] ) ) : 0;
+		$result    = Pipeline::enqueueEvaluation( $episodeId );
+		if ( is_wp_error( $result ) ) {
+			$map    = array(
+				'capability_denied' => 'license_inactive',
+				'episode_not_found' => 'invalid_episode',
+				'production_paused' => 'production_paused',
+			);
+			$notice = $map[ $result->get_error_code() ] ?? 'evaluation_failed';
+			self::redirect( $notice );
+		}
+		self::redirect( 'evaluation_queued' );
+	}
+
+	/**
 	 * 合成済みのページ画像を出力する（admin-post・EXT-A05）。
 	 *
 	 * `mangatica_page_no` が 0 のときは全ページを ZIP、1 以上なら指定ページの画像 1 枚を返す。
@@ -369,6 +426,48 @@ final class AdminPage {
 	}
 
 	/**
+	 * 合成済みページから標準投稿を作成する（admin-post）。
+	 *
+	 * 既存データの出力の一形態（画像出力と同じ）で、AI・課金・契約判定を伴わない。
+	 * 既定は下書き。公開は権限（publish_mangatica_episodes）と明示指定があるときだけ。
+	 *
+	 * @return void
+	 */
+	public static function handlePost(): void {
+		if ( ! current_user_can( self::CAP_POST ) ) {
+			wp_die( esc_html__( 'この操作を行う権限がありません。', 'mangatica-art-studio' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( self::ACTION_POST );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- check_admin_referer で検証済み。
+		$episodeId = isset( $_POST['mangatica_episode_id'] ) ? absint( wp_unslash( (string) $_POST['mangatica_episode_id'] ) ) : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- check_admin_referer で検証済み。
+		$status = isset( $_POST['mangatica_post_status'] ) ? sanitize_key( wp_unslash( (string) $_POST['mangatica_post_status'] ) ) : PostPublisher::STATUS_DRAFT;
+		if ( PostPublisher::STATUS_PUBLISH !== $status || ! current_user_can( self::CAP_PUBLISH ) ) {
+			$status = PostPublisher::STATUS_DRAFT;
+		}
+
+		$result = PostPublisher::publish( $episodeId, $status );
+		if ( is_wp_error( $result ) ) {
+			$map = array(
+				'episode_not_found' => 'invalid_episode',
+				'work_not_found'    => 'invalid_episode',
+				'no_pages'          => 'no_pages',
+			);
+			self::redirect( $map[ $result->get_error_code() ] ?? 'post_failed' );
+		}
+		$published = 'publish' === (string) $result['post_status'];
+		if ( 'created' === (string) $result['mode'] ) {
+			$notice = $published ? 'post_published' : 'post_created';
+		} elseif ( 'updated' === (string) $result['mode'] ) {
+			$notice = $published ? 'post_published' : 'post_updated';
+		} else {
+			$notice = $published ? 'post_published' : 'post_reused';
+		}
+		self::redirect( $notice );
+	}
+
+	/**
 	 * Character Sheet 編集用の人物一覧（最新 5 作品・作品あたり 20 人まで）。
 	 *
 	 * @return array[] エスケープ済みの表示値。
@@ -400,6 +499,101 @@ final class AdminPage {
 			}
 		}
 		return $rows;
+	}
+
+	/**
+	 * Asset Library の画面モデル（最新 5 作品の素材一覧と再利用の選択肢）。値はここでエスケープする。
+	 *
+	 * @return array[]
+	 */
+	private static function assetLibraryRows(): array {
+		$works = array();
+		foreach ( WorkRepository::listAll( AssetLibrary::MAX_WORKS ) as $work ) {
+			$workId = (int) ( $work['id'] ?? 0 );
+			if ( $workId <= 0 ) {
+				continue;
+			}
+			$summary = AssetLibrary::summary( $workId );
+			$assets  = array();
+			foreach ( AssetLibrary::forWork( $workId ) as $asset ) {
+				$assets[] = array(
+					'id'             => (int) $asset['id'],
+					'type_label'     => esc_html( $asset['type_label'] ),
+					'name'           => esc_html( '' !== $asset['name'] ? $asset['name'] : __( '（名前なし）', 'mangatica-art-studio' ) ),
+					'character_name' => esc_html( $asset['character_name'] ),
+					'size'           => ( $asset['width'] > 0 && $asset['height'] > 0 ) ? esc_html( sprintf( '%d×%d', $asset['width'], $asset['height'] ) ) : '',
+					'visibility'     => esc_html( 'public' === $asset['visibility'] ? __( '公開', 'mangatica-art-studio' ) : __( '非公開', 'mangatica-art-studio' ) ),
+					'has_file'       => (bool) $asset['has_file'],
+					'created_at'     => esc_html( '' !== $asset['created_at'] ? $asset['created_at'] : __( 'なし', 'mangatica-art-studio' ) ),
+				);
+			}
+			$characters = array();
+			foreach ( CharacterRepository::listByWork( $workId, '' ) as $character ) {
+				$characterId = (int) ( $character['id'] ?? 0 );
+				if ( $characterId > 0 ) {
+					$characters[] = array(
+						'id'   => $characterId,
+						'name' => esc_html( (string) ( $character['name'] ?? '' ) ),
+					);
+				}
+			}
+			$works[] = array(
+				'id'          => $workId,
+				'name'        => esc_html( (string) ( $work['name'] ?? '' ) ),
+				'summary'     => esc_html( self::assetSummaryText( $summary ) ),
+				'total'       => (int) $summary['total'],
+				'reusable'    => (int) $summary['reusable'],
+				'assets'      => $assets,
+				'has_assets'  => ! empty( $assets ),
+				'characters'  => $characters,
+				'can_reuse'   => ! empty( $characters ),
+			);
+		}
+		return $works;
+	}
+
+	/**
+	 * Asset Library の作品ごとの要約文（種別ごとの件数を含む）。
+	 *
+	 * @param array $summary AssetLibrary::summary() の結果。
+	 * @return string
+	 */
+	private static function assetSummaryText( array $summary ): string {
+		$parts = array();
+		foreach ( $summary['types'] as $type => $count ) {
+			$parts[] = AssetLibrary::typeLabel( (string) $type ) . ' ' . (int) $count;
+		}
+		$text = sprintf(
+			/* translators: 1: total assets, 2: assets with files. */
+			__( '素材 %1$d 件（ファイルあり %2$d 件）', 'mangatica-art-studio' ),
+			(int) $summary['total'],
+			(int) $summary['reusable']
+		);
+		if ( ! empty( $parts ) ) {
+			$text .= ' — ' . implode( ' / ', $parts );
+		}
+		return $text;
+	}
+
+	/**
+	 * 既存の素材を人物の基準画像として再利用する（admin-post・EXT-A04）。
+	 *
+	 * @return void
+	 */
+	public static function handleAssetReuse(): void {
+		if ( ! current_user_can( self::CAP_SHEET ) ) {
+			wp_die( esc_html__( 'この操作を行う権限がありません。', 'mangatica-art-studio' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( self::ACTION_ASSET_REUSE );
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- check_admin_referer で検証済み。
+		$workId      = isset( $_POST['mangatica_work_id'] ) ? absint( wp_unslash( (string) $_POST['mangatica_work_id'] ) ) : 0;
+		$characterId = isset( $_POST['mangatica_character_id'] ) ? absint( wp_unslash( (string) $_POST['mangatica_character_id'] ) ) : 0;
+		$assetId     = isset( $_POST['mangatica_asset_id'] ) ? absint( wp_unslash( (string) $_POST['mangatica_asset_id'] ) ) : 0;
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+		if ( is_wp_error( AssetLibrary::reuseAsReference( $workId, $characterId, $assetId ) ) ) {
+			self::redirect( 'asset_reuse_failed' );
+		}
+		self::redirect( 'asset_reused' );
 	}
 
 	/**
@@ -629,6 +823,7 @@ final class AdminPage {
 		$renderEpisodes = $canRender ? self::renderEpisodes( $canEditLayout ) : array();
 		$canSheet       = current_user_can( self::CAP_SHEET );
 		$sheetRows      = $canSheet ? self::sheetRows() : array();
+		$assetRows      = $canSheet ? self::assetLibraryRows() : array();
 		$editEpisodeId  = 0;
 		if ( $canEditLayout ) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- 表示用のエピソード ID のみ。
@@ -660,14 +855,25 @@ final class AdminPage {
 			'has_episodes'   => ! empty( $renderEpisodes ),
 			'render_action'  => esc_attr( self::ACTION_RENDER ),
 			'render_nonce'   => esc_attr( wp_create_nonce( self::ACTION_RENDER ) ),
+			'evaluate_action' => esc_attr( self::ACTION_EVALUATE ),
+			'evaluate_nonce'  => esc_attr( wp_create_nonce( self::ACTION_EVALUATE ) ),
 			'can_export'     => current_user_can( self::CAP_EXPORT ),
 			'export_action'  => esc_attr( self::ACTION_EXPORT ),
 			'export_nonce'   => esc_attr( wp_create_nonce( self::ACTION_EXPORT ) ),
+			'can_post'       => current_user_can( self::CAP_POST ),
+			'can_publish'    => current_user_can( self::CAP_PUBLISH ),
+			'post_action'    => esc_attr( self::ACTION_POST ),
+			'post_nonce'     => esc_attr( wp_create_nonce( self::ACTION_POST ) ),
 			'can_edit_sheet' => $canSheet,
 			'sheets'         => $sheetRows,
 			'has_sheets'     => ! empty( $sheetRows ),
 			'sheet_action'   => esc_attr( self::ACTION_SHEET ),
 			'sheet_nonce'    => esc_attr( wp_create_nonce( self::ACTION_SHEET ) ),
+			'can_manage_assets' => $canSheet,
+			'asset_works'       => $assetRows,
+			'has_asset_works'   => ! empty( $assetRows ),
+			'asset_action'      => esc_attr( self::ACTION_ASSET_REUSE ),
+			'asset_nonce'       => esc_attr( wp_create_nonce( self::ACTION_ASSET_REUSE ) ),
 			'mode_options'   => self::modeOptions(),
 			'layout_options' => self::layoutOptions(),
 			'can_edit_layout'     => $canEditLayout,
@@ -805,6 +1011,29 @@ final class AdminPage {
 	}
 
 	/**
+	 * 投稿状態コードをラベルへ変換する（Art Studio の投稿の表示用）。
+	 *
+	 * @param string $status 投稿状態。
+	 * @return string
+	 */
+	private static function postStatusLabel( string $status ): string {
+		switch ( $status ) {
+			case 'publish':
+				return __( '公開', 'mangatica-art-studio' );
+			case 'draft':
+				return __( '下書き', 'mangatica-art-studio' );
+			case 'pending':
+				return __( '承認待ち', 'mangatica-art-studio' );
+			case 'future':
+				return __( '予約公開', 'mangatica-art-studio' );
+			case 'private':
+				return __( '非公開', 'mangatica-art-studio' );
+			default:
+				return $status;
+		}
+	}
+
+	/**
 	 * 通知コードをメッセージへ変換する。
 	 *
 	 * @param string $code 通知コード。
@@ -820,6 +1049,10 @@ final class AdminPage {
 				return esc_html__( '再検証を実行しました。', 'mangatica-art-studio' );
 			case 'queued':
 				return esc_html__( '作画ジョブをキューに登録しました。Cron で実行されます。', 'mangatica-art-studio' );
+			case 'evaluation_queued':
+				return esc_html__( 'AI 品質評価のジョブをキューに登録しました。Cron で実行されます。', 'mangatica-art-studio' );
+			case 'evaluation_failed':
+				return esc_html__( 'AI 品質評価のジョブを登録できませんでした。', 'mangatica-art-studio' );
 			case 'license_inactive':
 				return esc_html__( 'Art Studio のライセンスが有効ではありません。ライセンスを確認してください。', 'mangatica-art-studio' );
 			case 'invalid_episode':
@@ -840,6 +1073,10 @@ final class AdminPage {
 				return esc_html__( '人物が見つかりません。', 'mangatica-art-studio' );
 			case 'sheet_failed':
 				return esc_html__( 'Character Sheet を保存できませんでした。', 'mangatica-art-studio' );
+			case 'asset_reused':
+				return esc_html__( '素材を人物の基準画像として再利用しました。', 'mangatica-art-studio' );
+			case 'asset_reuse_failed':
+				return esc_html__( '素材を基準画像として再利用できませんでした。', 'mangatica-art-studio' );
 			case 'layout_saved':
 				return esc_html__( 'レイアウトの編集を保存し、ページの再合成をキューに登録しました。', 'mangatica-art-studio' );
 			case 'layout_reset':
@@ -852,6 +1089,16 @@ final class AdminPage {
 				return esc_html__( 'ページ番号が不正です。', 'mangatica-art-studio' );
 			case 'storyboard_missing':
 				return esc_html__( 'ネームがありません。先に Core でネームを生成してください。', 'mangatica-art-studio' );
+			case 'post_created':
+				return esc_html__( '合成済みページから投稿を作成しました（下書き）。', 'mangatica-art-studio' );
+			case 'post_updated':
+				return esc_html__( '投稿の内容を更新しました（下書き）。', 'mangatica-art-studio' );
+			case 'post_published':
+				return esc_html__( '投稿を作成・公開しました。', 'mangatica-art-studio' );
+			case 'post_reused':
+				return esc_html__( '投稿は最新の内容です（変更はありません）。', 'mangatica-art-studio' );
+			case 'post_failed':
+				return esc_html__( '投稿を作成できませんでした。', 'mangatica-art-studio' );
 			default:
 				return '';
 		}
@@ -944,16 +1191,30 @@ final class AdminPage {
 					admin_url( 'admin.php' )
 				) . '#mangatica-layout-editor';
 			}
-			$rows[] = array(
+			$postId   = (int) ( $art['publication']['post_id'] ?? 0 );
+			$post     = $postId > 0 ? get_post( $postId ) : null;
+			$hasPost  = $post && 'post' === (string) $post->post_type && 'trash' !== (string) $post->post_status;
+			$postEdit = $hasPost ? (string) get_edit_post_link( $postId ) : '';
+			$rows[]   = array(
 				'id'        => $episodeId,
 				'title'     => esc_html( $item['work_name'] . ' / ' . $episodeTitle ),
 				'status'    => esc_html( (string) ( $episode['production_status'] ?? '' ) ),
 				'summary'   => esc_html( $summary ),
+				'evaluation_label' => esc_html(
+					self::evaluationLabel(
+						isset( $art['evaluation'] ) && is_array( $art['evaluation'] ) ? $art['evaluation'] : array(),
+						Evaluation::isCurrent( $art )
+					)
+				),
 				'pages'         => $exportPages,
 				'has_pages'     => ! empty( $exportPages ),
 				'panel_numbers' => $panelNumbers,
 				'can_edit'      => $withEditLink,
 				'edit_url'      => esc_url( $editUrl ),
+				'has_post'          => (bool) $hasPost,
+				'post_edit_url'     => esc_url( $postEdit ),
+				'post_state_label'  => esc_html( $hasPost ? self::postStatusLabel( (string) $post->post_status ) : '' ),
+				'post_button_label' => $hasPost ? esc_html__( '投稿を更新', 'mangatica-art-studio' ) : esc_html__( '投稿を作成', 'mangatica-art-studio' ),
 			);
 		}
 		return $rows;
@@ -1017,6 +1278,79 @@ final class AdminPage {
 				'label' => esc_html__( '自由レイアウト（行ごとのコマ数を指定）', 'mangatica-art-studio' ),
 			),
 		);
+	}
+
+	/**
+	 * AI 品質評価（artstudio.evaluate）の状態ラベルを組み立てる。
+	 *
+	 * @param array $evaluation 評価結果（status / score / reason 等）。
+	 * @param bool  $current    現在のページに対する評価か（false なら再評価が必要と添える）。
+	 * @return string 未エスケープの表示文字列（呼び出し側で esc_html する）。
+	 */
+	public static function evaluationLabel( array $evaluation, bool $current = true ): string {
+		$status = isset( $evaluation['status'] ) ? (string) $evaluation['status'] : '';
+		$score  = isset( $evaluation['score'] ) && is_numeric( $evaluation['score'] ) ? (int) $evaluation['score'] : null;
+		$reason = isset( $evaluation['reason'] ) ? (string) $evaluation['reason'] : '';
+		switch ( $status ) {
+			case 'passed':
+				$label = null !== $score
+					? sprintf( /* translators: %d: score. */ __( 'AI 品質評価: 合格（%d 点）', 'mangatica-art-studio' ), $score )
+					: __( 'AI 品質評価: 合格', 'mangatica-art-studio' );
+				break;
+			case 'warning':
+				$label = null !== $score
+					? sprintf( /* translators: %d: score. */ __( 'AI 品質評価: 警告（%d 点）', 'mangatica-art-studio' ), $score )
+					: __( 'AI 品質評価: 警告', 'mangatica-art-studio' );
+				break;
+			case 'failed':
+				$label = null !== $score
+					? sprintf( /* translators: %d: score. */ __( 'AI 品質評価: 不合格（%d 点）', 'mangatica-art-studio' ), $score )
+					: __( 'AI 品質評価: 不合格', 'mangatica-art-studio' );
+				break;
+			case 'unverified':
+				$label = '' !== $reason
+					? sprintf( /* translators: %s: reason. */ __( 'AI 品質評価: 未確認（%s）', 'mangatica-art-studio' ), self::evaluationReasonLabel( $reason ) )
+					: __( 'AI 品質評価: 未確認', 'mangatica-art-studio' );
+				break;
+			case 'skipped':
+				$label = '' !== $reason
+					? sprintf( /* translators: %s: reason. */ __( 'AI 品質評価: スキップ（%s）', 'mangatica-art-studio' ), self::evaluationReasonLabel( $reason ) )
+					: __( 'AI 品質評価: スキップ', 'mangatica-art-studio' );
+				break;
+			default:
+				return __( 'AI 品質評価: 未実施', 'mangatica-art-studio' );
+		}
+		if ( ! $current ) {
+			$label .= __( '（ページ更新後のため再評価が必要）', 'mangatica-art-studio' );
+		}
+		return $label;
+	}
+
+	/**
+	 * AI 品質評価の理由コードをラベルへ変換する。
+	 *
+	 * @param string $reason 理由コード。
+	 * @return string
+	 */
+	private static function evaluationReasonLabel( string $reason ): string {
+		switch ( $reason ) {
+			case 'disabled':
+				return __( 'AI 品質評価が無効', 'mangatica-art-studio' );
+			case 'ai_unavailable':
+				return __( 'AI 未接続', 'mangatica-art-studio' );
+			case 'image_unavailable':
+				return __( 'ページ画像なし', 'mangatica-art-studio' );
+			case 'vision_unavailable':
+				return __( '画像分析に対応していない', 'mangatica-art-studio' );
+			case 'budget_exceeded':
+				return __( '予算不足', 'mangatica-art-studio' );
+			case 'no_pages':
+				return __( 'ページ未合成', 'mangatica-art-studio' );
+			case 'task_missing':
+				return __( 'タスク未登録', 'mangatica-art-studio' );
+			default:
+				return $reason;
+		}
 	}
 
 	/**

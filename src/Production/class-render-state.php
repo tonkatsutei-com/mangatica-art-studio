@@ -29,6 +29,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * - lettering: 吹き出し・セリフ（パネル番号キー）の独立データ。
  * - overrides: 視覚的編集の上書き（`panels[page_no][panel_no]`＝ページ基準、`lettering[panel_no]`＝コマ基準）。
  * - last_render: 直近の作画ジョブ（自動合成の連鎖に使う）。
+ * - publication: 標準投稿への連携情報（post_id / post_status / attachment_ids / page_asset_ids 等。A-5）。
+ * - evaluation: AI 品質評価の結果（artstudio.evaluate。status / score / dimensions / issues / pages / page_assets 等）。
  */
 final class RenderState {
 
@@ -60,6 +62,8 @@ final class RenderState {
 			),
 			'cover'         => array(),
 			'last_render'   => array(),
+			'publication'   => array(),
+			'evaluation'    => array(),
 		);
 	}
 
@@ -298,6 +302,23 @@ final class RenderState {
 	}
 
 	/**
+	 * AI 品質評価の結果を保存する（artstudio.evaluate・EXT-A05）。
+	 *
+	 * @param int   $episodeId  エピソード ID。
+	 * @param array $evaluation 評価結果（status / score / dimensions / issues / pages / page_assets 等）。
+	 * @return array|\WP_Error
+	 */
+	public static function setEvaluation( int $episodeId, array $evaluation ) {
+		return self::update(
+			$episodeId,
+			static function ( array $art ) use ( $evaluation ) {
+				$art['evaluation'] = $evaluation;
+				return $art;
+			}
+		);
+	}
+
+	/**
 	 * 作画計画（モード・レイアウト・配置）を保存する。
 	 *
 	 * @param int    $episodeId     エピソード ID。
@@ -406,7 +427,7 @@ final class RenderState {
 	 */
 	private static function normalize( array $art ): array {
 		$art = array_merge( self::defaults(), $art );
-		foreach ( array( 'layout_options', 'plan', 'panels', 'pages', 'pending_panels', 'lettering', 'cover', 'last_render' ) as $key ) {
+		foreach ( array( 'layout_options', 'plan', 'panels', 'pages', 'pending_panels', 'lettering', 'cover', 'last_render', 'publication', 'evaluation' ) as $key ) {
 			if ( ! is_array( $art[ $key ] ) ) {
 				$art[ $key ] = array();
 			}

@@ -4,7 +4,7 @@ Requires at least: 7.0
 Tested up to: 7.2
 Requires PHP: 8.3
 Requires Plugins: mangatica-core
-Stable tag: 0.7.0
+Stable tag: 0.10.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -17,9 +17,12 @@ Mangatica Art Studio is the drawing extension of the Mangatica family. It regist
 * Registers the features `manga.render.page`, `manga.render.panel`, and `manga.lettering.compose` with Core.
 * Renders pages and panels from the episode storyboard: page-by-page rendering (mode B), panel-by-panel rendering with GD page composition (mode C), and hybrid rendering that overlays only regenerated panels on a page base image (mode D).
 * Keeps panels independent: regenerating one panel leaves the other panels untouched and recomposes only the affected pages.
-* Stores dialogues in a separate lettering model (vertical or horizontal). Speech bubbles are drawn during composition only when a font is configured with the `mangatica_art_studio_font_path` filter (no fonts are bundled).
+* Stores dialogues in a separate lettering model (vertical or horizontal). Speech bubbles are drawn during composition only when a font is configured with the `mangatica_art_studio_font_path` filter (no fonts are bundled). Line wrapping follows Japanese kinsoku rules (line-start and line-end prohibited characters) and keeps explicit line breaks.
 * Supports character sheets (turnaround, expressions, costumes, reference images) stored in the character extension data and used in drawing prompts.
+* Passes the character reference images (the reference images of the characters appearing in the panel, page, or cover) to the image generation call as reference images (up to 2 images by default; can be disabled with the `mangatica_art_studio_reference_images_enabled` filter).
+* AI quality evaluation (`artstudio.evaluate`): after pages are rendered or composed, the composed page images, storyboard, and dialogues are evaluated with the vision capability using the same criteria and weights as Core (character consistency 25, story coherence 20, dialogue 20, reading order 15, art style 10, image completeness 10). The result is stored per episode and shown on the Mangatica Art Studio screen. Evaluation uses the Core setting `ai_review_enabled`; when it cannot run (AI not connected, budget limit, no pages), the result is recorded as unverified and no failure is raised.
 * Exports rendered page images: all composed pages of an episode as a ZIP archive (page images plus `manifest.json`) or one page at a time. Exporting reads existing data only (no AI calls, no billing) and remains available after the license expires.
+* Creates standard WordPress posts from the composed pages: a button on the Mangatica Art Studio screen registers all page images as public Media attachments and creates a post (draft by default; publishing requires the publish capability and an explicit choice). The cover image becomes the featured image and the dialogues are listed in the post body. Posts created by Art Studio are independent from the Core publishing flow (Core post IDs and statuses are not changed) and are reused on repeat clicks; the attachments are rebuilt only when the pages change. Like export, creating posts reads existing data only and remains available after the license expires.
 * Renders episode covers (EXT-A02): one cover image per episode, stored separately from panels and pages (title text is not drawn into the image).
 * Character sheet editor on the Mangatica Art Studio screen (expressions, costumes, turnaround, forbidden items, notes) and per-panel regenerate buttons for each episode.
 * Visual editing: adjust panel positions and sizes, and speech bubble positions, on a canvas (drag or numeric input) and save to recompose the affected pages. Overrides are stored separately from the computed layout, so the default layout can be restored at any time.
@@ -73,6 +76,29 @@ Updates are shown on the standard WordPress Plugins screen through Plugin Update
 
 == Changelog ==
 
+= 0.10.0 =
+* Character reference images (image.reference): panel, page, and cover rendering now pass the character reference images (`character_reference` assets of the characters appearing in the artwork, up to 2 images, JPEG/PNG/WebP stored in the private storage) to the image generation call. The number of attached reference images is recorded in the asset metadata (`reference_count`). Disable with the `mangatica_art_studio_reference_images_enabled` filter; change the limit with `mangatica_art_studio_reference_images_limit` (1-4).
+* AI quality evaluation (`artstudio.evaluate`, vision / `image.analyze`): after page rendering (mode B) or page composition (modes C/D), an evaluation job is queued automatically (unless `ai_review_enabled` is disabled or the `mangatica_art_studio_auto_evaluate` filter returns false). The composed pages (up to 4 images), storyboard, dialogues, and character sheets are evaluated with the Core criteria and weights. Results are stored in `production_data.artstudio.evaluation` and shown on the Mangatica Art Studio screen per episode; outdated results are marked as needing re-evaluation.
+* A new "Run AI quality evaluation" button on the Mangatica Art Studio screen queues `artstudio.evaluate` manually (requires the `generate_mangatica_episodes` capability and a nonce). Evaluation can be overridden with the `mangatica_art_studio_evaluate_result` filter (for custom backends and tests; no AI call).
+* Evaluation that cannot run (AI not connected, budget limit, no composed pages, evaluation disabled) is recorded as `unverified` or `skipped` instead of failing. AI call failures are recorded as job failures so they can be retried.
+
+= 0.9.0 =
+* Post and media integration (A-5): a new "post" action on the Mangatica Art Studio screen turns the composed pages of an episode into a standard WordPress post. All page images are registered as public Media attachments (page order preserved), the cover image becomes the featured image (or the first page when there is no cover), and the post body lists the page images, the summary and the dialogues from the Art Studio lettering data.
+* Draft by default. Publishing requires the `publish_mangatica_episodes` capability and an explicit "publish" choice. The post is created with the `edit_mangatica_episodes` capability and a nonce.
+* Art Studio posts are independent from the Core publishing flow: they use their own meta keys (`_mangatica_art_studio_episode_id`), never set Core post IDs or statuses, and are idempotent (the existing post is reused; the attachments and body are rebuilt only when the composed pages change).
+* Creating posts reads existing data only (no AI calls, no billing) and remains available after the license expires. Existing posts, images and data are kept.
+* No changes to drawing, the license, update delivery, or stored drawing data.
+
+= 0.8.0 =
+* Asset Library (EXT-A04): a new section on the Mangatica Art Studio screen lists the assets of the latest works (character references, panels, pages, covers) with type, character, visibility, size and creation time. Assets with image files can be reused as a character reference (`character_reference`) for a character of the same work: a new asset row points to the same private storage key and records `character_id` and `reused_from` in its metadata (files are not duplicated).
+* Reuse requires the `edit_mangatica_work` capability and a nonce. Uploads, deletion, renaming and visibility changes are out of scope.
+* No changes to drawing, the license, update delivery, or existing data.
+
+= 0.7.1 =
+* Japanese typesetting for lettering: line wrapping now applies kinsoku rules. Line-start prohibited characters (punctuation, closing brackets, prolonged sound marks, small kana) and line-end prohibited characters (opening brackets) are avoided by moving the preceding character(s) to the next line or column (push-out). Explicit line breaks now start a new line or column.
+* Fonts are still not bundled: text is drawn only when a font path is set through the `mangatica_art_studio_font_path` filter.
+* No changes to the license, update delivery, or stored data.
+
 = 0.7.0 =
 * Update delivery now uses Plugin Update Checker v5.7 (bundled under `lib/plugin-update-checker/`; no Composer required at runtime) with the public GitHub release repository (`tonkatsutei-com/mangatica-art-studio`, `main` branch) instead of the custom update API. The `Update URI` header was removed. Updates are offered regardless of the license state.
 * No changes to drawing, license verification, or existing data.
@@ -95,6 +121,7 @@ Updates are shown on the standard WordPress Plugins screen through Plugin Update
 * Layout planning for 4-panel (2x2, right-to-left), vertical (1 column), single, and free row layouts.
 * Independent dialogue data (vertical/horizontal lettering). Text is drawn only when a font path is set through the `mangatica_art_studio_font_path` filter; otherwise the result is reported as `font_missing` and dialogues stay in the post body.
 * Character sheets (turnaround, expressions, costumes, reference images) and asset library references used in prompts.
+* Asset Library section on the Art Studio screen: lists the assets of the latest works and lets you reuse an existing image asset as a character reference (`character_reference`) of a character of the same work.
 * Admin screen section to enqueue artwork jobs for the latest episodes.
 
 = 0.2.0 =

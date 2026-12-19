@@ -146,7 +146,11 @@ final class PanelRenderer {
 
 			$prompt         = PromptBuilder::panel( $snapshot, $panel, $pageData, $sheets, $source );
 			$gatewayOptions = self::gatewayOptions( $layoutOptions );
-			$writer         = static function ( array $read ) use ( $work, $episodeId, $job, $generation, $prompt, $no, $pageNo, $plan ) {
+			// 登場人物の基準画像（image.reference）を参照画像として渡す（該当なし・無効時は元のまま）。
+			$panelNames     = isset( $panel['characters'] ) && is_array( $panel['characters'] ) ? $panel['characters'] : array();
+			$gatewayOptions = ReferenceImages::attach( $gatewayOptions, $sheets, $panelNames );
+			$referenceCount = isset( $gatewayOptions['files'] ) && is_array( $gatewayOptions['files'] ) ? count( $gatewayOptions['files'] ) : 0;
+			$writer         = static function ( array $read ) use ( $work, $episodeId, $job, $generation, $prompt, $no, $pageNo, $plan, $referenceCount ) {
 				return AssetWriter::saveImage(
 					$read['bytes'],
 					$read['ext'],
@@ -156,13 +160,14 @@ final class PanelRenderer {
 						'asset_type' => 'artstudio_panel',
 						'name'       => sprintf( 'episode-%d-panel-%d', $episodeId, $no ),
 						'metadata'   => array(
-							'episode_id'  => $episodeId,
-							'job_id'      => (int) ( $job['id'] ?? 0 ),
-							'generation'  => $generation,
-							'panel_no'    => $no,
-							'page_no'     => $pageNo,
-							'layout'      => (string) $plan['layout'],
-							'prompt_hash' => sha1( $prompt ),
+							'episode_id'      => $episodeId,
+							'job_id'          => (int) ( $job['id'] ?? 0 ),
+							'generation'      => $generation,
+							'panel_no'        => $no,
+							'page_no'         => $pageNo,
+							'layout'          => (string) $plan['layout'],
+							'prompt_hash'     => sha1( $prompt ),
+							'reference_count' => $referenceCount,
 						),
 						'source'     => 'ai',
 					)

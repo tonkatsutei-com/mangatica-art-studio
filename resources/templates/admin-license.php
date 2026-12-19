@@ -126,9 +126,84 @@
 		</table>
 	<?php endif; ?>
 
+	<h2><?php esc_html_e( 'Asset Library（素材の一覧・再利用）', 'mangatica-art-studio' ); ?></h2>
+	<p class="description"><?php esc_html_e( '作品の素材（基準画像・コマ作画・ページ・表紙）を新しい順に一覧します。ファイル付きの既存素材は、同じ作品の人物の基準画像（character_reference）として再利用できます（ファイルは複製せず、同じ画像を参照します）。', 'mangatica-art-studio' ); ?></p>
+	<?php if ( ! $model['can_manage_assets'] ) : ?>
+		<div class="notice notice-warning"><p><?php esc_html_e( 'Asset Library を表示する権限がありません（edit_mangatica_work）。', 'mangatica-art-studio' ); ?></p></div>
+	<?php elseif ( ! $model['has_asset_works'] ) : ?>
+		<p><?php esc_html_e( '作品がありません。先に Core で作品を登録してください。', 'mangatica-art-studio' ); ?></p>
+	<?php else : ?>
+		<?php foreach ( $model['asset_works'] as $asset_work ) : ?>
+			<table class="widefat striped mangatica-art-studio__table mangatica-art-studio__assets">
+				<caption>
+					<strong><?php echo $asset_work['name']; ?></strong>
+					— <?php echo $asset_work['summary']; ?>
+				</caption>
+				<thead>
+					<tr>
+						<th scope="col"><?php esc_html_e( 'ID', 'mangatica-art-studio' ); ?></th>
+						<th scope="col"><?php esc_html_e( '種別', 'mangatica-art-studio' ); ?></th>
+						<th scope="col"><?php esc_html_e( '名前', 'mangatica-art-studio' ); ?></th>
+						<th scope="col"><?php esc_html_e( '人物', 'mangatica-art-studio' ); ?></th>
+						<th scope="col"><?php esc_html_e( '状態', 'mangatica-art-studio' ); ?></th>
+						<th scope="col"><?php esc_html_e( '作成日時（UTC）', 'mangatica-art-studio' ); ?></th>
+						<th scope="col"><?php esc_html_e( '再利用', 'mangatica-art-studio' ); ?></th>
+					</tr>
+				</thead>
+				<tbody>
+					<?php if ( ! $asset_work['has_assets'] ) : ?>
+						<tr><td colspan="7"><?php esc_html_e( '素材がありません。', 'mangatica-art-studio' ); ?></td></tr>
+					<?php else : ?>
+						<?php foreach ( $asset_work['assets'] as $asset ) : ?>
+							<tr>
+								<td><?php echo esc_html( (string) $asset['id'] ); ?></td>
+								<td><?php echo $asset['type_label']; ?></td>
+								<td><?php echo $asset['name']; ?></td>
+								<td><?php echo $asset['character_name']; ?></td>
+								<td>
+									<?php echo $asset['visibility']; ?>
+									<?php echo $asset['has_file'] ? esc_html__( 'ファイルあり', 'mangatica-art-studio' ) : esc_html__( 'ファイルなし', 'mangatica-art-studio' ); ?>
+									<?php if ( '' !== $asset['size'] ) : ?>
+										（<?php echo $asset['size']; ?>）
+									<?php endif; ?>
+								</td>
+								<td><?php echo $asset['created_at']; ?></td>
+								<td>
+									<?php if ( $asset['has_file'] && $asset_work['can_reuse'] ) : ?>
+										<form method="post" action="<?php echo $model['form_action']; ?>">
+											<input type="hidden" name="action" value="<?php echo $model['asset_action']; ?>" />
+											<input type="hidden" name="_wpnonce" value="<?php echo $model['asset_nonce']; ?>" />
+											<input type="hidden" name="mangatica_work_id" value="<?php echo esc_attr( (string) $asset_work['id'] ); ?>" />
+											<input type="hidden" name="mangatica_asset_id" value="<?php echo esc_attr( (string) $asset['id'] ); ?>" />
+											<label class="screen-reader-text" for="mangatica-asset-character-<?php echo esc_attr( (string) $asset['id'] ); ?>"><?php esc_html_e( '基準画像にする人物', 'mangatica-art-studio' ); ?></label>
+											<select id="mangatica-asset-character-<?php echo esc_attr( (string) $asset['id'] ); ?>" name="mangatica_character_id">
+												<?php foreach ( $asset_work['characters'] as $character ) : ?>
+													<option value="<?php echo esc_attr( (string) $character['id'] ); ?>"><?php echo $character['name']; ?></option>
+												<?php endforeach; ?>
+											</select>
+											<button type="submit" class="button button-secondary"><?php esc_html_e( '基準画像として再利用', 'mangatica-art-studio' ); ?></button>
+										</form>
+									<?php else : ?>
+										—
+									<?php endif; ?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					<?php endif; ?>
+				</tbody>
+			</table>
+		<?php endforeach; ?>
+	<?php endif; ?>
+
 	<h2><?php esc_html_e( '作画の実行', 'mangatica-art-studio' ); ?></h2>
 	<p class="description">
 		<?php esc_html_e( 'エピソードのネーム（コマ構成・セリフ）から Art Studio で作画します。AI と予算を使用し、ジョブはキューに登録されて Cron で実行されます（ページ合成と文字合成は AI を使いません）。', 'mangatica-art-studio' ); ?>
+	</p>
+	<p class="description">
+		<?php esc_html_e( '合成済みのページは、画像の出力（ZIP／個別）と標準投稿（下書き既定・公開は明示時のみ）に使えます。投稿は Core の自動投稿とは別に Art Studio の投稿として作成されます。', 'mangatica-art-studio' ); ?>
+	</p>
+	<p class="description">
+		<?php esc_html_e( '作画では登場人物の基準画像（参照画像）を AI に渡します。ページの作画・合成の後には AI 品質評価（artstudio.evaluate）を自動で実行し、結果をエピソードごとに表示します（AI 品質評価が無効な場合は実行しません）。', 'mangatica-art-studio' ); ?>
 	</p>
 	<?php if ( ! $model['can_render'] ) : ?>
 		<div class="notice notice-warning"><p><?php esc_html_e( '作画を実行する権限がありません（generate_mangatica_episodes）。', 'mangatica-art-studio' ); ?></p></div>
@@ -153,7 +228,10 @@
 								<br /><a href="<?php echo $item['edit_url']; ?>"><?php esc_html_e( 'レイアウトを編集', 'mangatica-art-studio' ); ?></a>
 							<?php endif; ?>
 						</td>
-						<td><?php echo $item['summary']; ?></td>
+						<td>
+							<?php echo $item['summary']; ?><br />
+							<span class="mangatica-art-studio__evaluation"><?php echo $item['evaluation_label']; ?></span>
+						</td>
 						<td>
 							<form method="post" action="<?php echo $model['form_action']; ?>">
 								<input type="hidden" name="action" value="<?php echo $model['render_action']; ?>" />
@@ -197,6 +275,36 @@
 									<?php foreach ( $item['pages'] as $page ) : ?>
 										<button type="submit" name="mangatica_page_no" value="<?php echo esc_attr( $page['page_no'] ); ?>" class="button button-link"><?php echo esc_html( $page['label'] ); ?></button>
 									<?php endforeach; ?>
+								</form>
+							<?php endif; ?>
+							<?php if ( $model['can_post'] && $item['has_pages'] ) : ?>
+								<form method="post" action="<?php echo $model['form_action']; ?>" class="mangatica-art-studio__post">
+									<input type="hidden" name="action" value="<?php echo $model['post_action']; ?>" />
+									<input type="hidden" name="_wpnonce" value="<?php echo $model['post_nonce']; ?>" />
+									<input type="hidden" name="mangatica_episode_id" value="<?php echo esc_attr( (string) $item['id'] ); ?>" />
+									<span class="mangatica-art-studio__export-label"><?php esc_html_e( '投稿:', 'mangatica-art-studio' ); ?></span>
+									<?php if ( $model['can_publish'] ) : ?>
+										<label for="mangatica-post-status-<?php echo esc_attr( (string) $item['id'] ); ?>"><?php esc_html_e( '状態', 'mangatica-art-studio' ); ?></label>
+										<select id="mangatica-post-status-<?php echo esc_attr( (string) $item['id'] ); ?>" name="mangatica_post_status">
+											<option value="draft"><?php esc_html_e( '下書き', 'mangatica-art-studio' ); ?></option>
+											<option value="publish"><?php esc_html_e( '公開', 'mangatica-art-studio' ); ?></option>
+										</select>
+									<?php else : ?>
+										<input type="hidden" name="mangatica_post_status" value="draft" />
+									<?php endif; ?>
+									<button type="submit" class="button button-secondary"><?php echo $item['post_button_label']; ?></button>
+									<?php if ( $item['has_post'] && '' !== $item['post_edit_url'] ) : ?>
+										<br /><a href="<?php echo $item['post_edit_url']; ?>"><?php esc_html_e( '投稿を編集', 'mangatica-art-studio' ); ?></a> <code><?php echo $item['post_state_label']; ?></code>
+									<?php endif; ?>
+								</form>
+							<?php endif; ?>
+							<?php if ( $model['can_render'] && $item['has_pages'] ) : ?>
+								<form method="post" action="<?php echo $model['form_action']; ?>" class="mangatica-art-studio__evaluate">
+									<input type="hidden" name="action" value="<?php echo $model['evaluate_action']; ?>" />
+									<input type="hidden" name="_wpnonce" value="<?php echo $model['evaluate_nonce']; ?>" />
+									<input type="hidden" name="mangatica_episode_id" value="<?php echo esc_attr( (string) $item['id'] ); ?>" />
+									<span class="mangatica-art-studio__export-label"><?php esc_html_e( 'AI 品質評価:', 'mangatica-art-studio' ); ?></span>
+									<button type="submit" class="button button-secondary"><?php esc_html_e( 'AI 品質評価を実行', 'mangatica-art-studio' ); ?></button>
 								</form>
 							<?php endif; ?>
 						</td>

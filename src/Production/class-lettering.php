@@ -16,6 +16,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * - セリフはネーム（`storyboard.panels[].dialogue`）からパネル番号ごとに独立して保持する。
  * - 方向は縦書き（日本語・既定）／横書きを選べる。
+ * - 折り返しは禁則処理つき（行頭禁則・行末禁則に当たる位置では直前の文字を次の行・列へ送る追い出し）。
+ *   縦書きは列、横書きは行で分割し、明示改行（`\n`）は新しい行・列にする。
  * - 吹き出しの位置・大きさは視覚的編集の上書き（`overrides['lettering'][panel_no]`・コマ基準の正規化座標）で変更できる。
  * - 描画には TrueType/OpenType フォントが必要。フォントは同梱せず、フィルタ
  *   `mangatica_art_studio_font_path` で絶対パスを指定したときだけ描画する（フォントの利用許諾は利用者が確認する）。
@@ -41,6 +43,16 @@ final class Lettering {
 	 * 1 コマあたりのセリフ最大長。
 	 */
 	public const MAX_TEXT_LENGTH = 200;
+
+	/**
+	 * 行頭禁則文字（行・列の先頭に置かない文字）。句読点・閉じ括弧・長音・小書き仮名など。
+	 */
+	private const LINE_START_PROHIBITED = '、。，．：；？！・…‥ー〜～’”）」』】〕〉》］｝〙〛ヽヾゝゞ々ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ';
+
+	/**
+	 * 行末禁則文字（行・列の末尾に置かない文字）。開き括弧・開き引用符。
+	 */
+	private const LINE_END_PROHIBITED = '（「『【〔〈《［｛‘“〘〚';
 
 	/**
 	 * ネームのセリフから独立した文字データを組み立てる。
@@ -102,6 +114,86 @@ final class Lettering {
 	public static function fontSize(): int {
 		$size = (int) apply_filters( 'mangatica_art_studio_font_size', 16 );
 		return max( 8, min( 64, $size ) );
+	}
+
+	/**
+	 * 行（列）の先頭に置かない文字（行頭禁則）か。
+	 *
+	 * @param string $char 1 文字。
+	 * @return bool
+	 */
+	public static function isLineStartProhibited( string $char ): bool {
+		return '' !== $char && false !== mb_strpos( self::LINE_START_PROHIBITED, $char, 0, 'UTF-8' );
+	}
+
+	/**
+	 * 行（列）の末尾に置かない文字（行末禁則）か。
+	 *
+	 * @param string $char 1 文字。
+	 * @return bool
+	 */
+	public static function isLineEndProhibited( string $char ): bool {
+		return '' !== $char && false !== mb_strpos( self::LINE_END_PROHIBITED, $char, 0, 'UTF-8' );
+	}
+
+	/**
+	 * 横書きの行分割（禁則処理つき）。
+	 *
+	 * @param string[] $chars    文字配列（"\n" は強制改行）。
+	 * @param float[]  $widths   文字ごとの幅（$chars と同じ添字。"\n" は 0 でよい）。
+	 * @param float    $limit    1 行の最大幅。
+	 * @param int      $maxLines 最大行数。
+	 * @return string[]
+	 */
+	public static function wrapHorizontal( array $chars, array $widths, float $limit, int $maxLines ): array {
+		$chars  = array_values( $chars );
+		$widths = array_values( $widths );
+		$limit  = max( 1.0, $limit );
+		$fits   = static function ( array $line ) use ( $widths, $limit ): bool {
+			$total = 0.0;
+			foreach ( $line as $index ) {
+				$total += isset( $widths[ $index ] ) ? (float) $widths[ $index ] : 1.0;
+			}
+			return $total <= $limit;
+		};
+		$lines  = self::wrapIndexed( $chars, $fits, max( 1, $maxLines ) );
+		return array_map(
+			static function ( array $indexes ) use ( $chars ): string {
+				$out = '';
+				foreach ( $indexes as $index ) {
+					$out .= (string) $chars[ $index ];
+				}
+				return $out;
+			},
+			$lines
+		);
+	}
+
+	/**
+	 * 縦書きの列分割（禁則処理つき）。
+	 *
+	 * @param string[] $chars      文字配列（"\n" は強制改行＝新しい列）。
+	 * @param int      $perColumn  1 列の最大文字数。
+	 * @param int      $maxColumns 最大列数。
+	 * @return string[]
+	 */
+	public static function wrapVertical( array $chars, int $perColumn, int $maxColumns ): array {
+		$chars     = array_values( $chars );
+		$perColumn = max( 1, $perColumn );
+		$fits      = static function ( array $column ) use ( $perColumn ): bool {
+			return count( $column ) <= $perColumn;
+		};
+		$columns   = self::wrapIndexed( $chars, $fits, max( 1, $maxColumns ) );
+		return array_map(
+			static function ( array $indexes ) use ( $chars ): string {
+				$out = '';
+				foreach ( $indexes as $index ) {
+					$out .= (string) $chars[ $index ];
+				}
+				return $out;
+			},
+			$columns
+		);
 	}
 
 	/**
@@ -331,6 +423,62 @@ final class Lettering {
 	}
 
 	/**
+	 * 文字配列を容量判定に従って行（列）へ分割する（禁則処理つき）。
+	 *
+	 * 改行位置が「行頭禁則文字」の前、「行末禁則文字」の後になる場合は、境界を左へ動かして
+	 * 直前の文字をまとめて次の行（列）へ送る（追い出し）。送ると現在の行が空になる場合は送らない。
+	 *
+	 * @param string[] $chars    文字配列（"\n" は強制改行）。
+	 * @param callable $fits     行（列）に収まるか（文字の添字配列を受け取る）。
+	 * @param int      $maxLines 最大の行（列）数。
+	 * @return array<int, int[]> 行（列）ごとの文字の添字配列。
+	 */
+	private static function wrapIndexed( array $chars, callable $fits, int $maxLines ): array {
+		$lines     = array();
+		$line      = array();
+		$lineStart = 0;
+		$count     = count( $chars );
+		$i         = 0;
+		while ( $i < $count ) {
+			$char = (string) $chars[ $i ];
+			if ( "\n" === $char ) {
+				$lines[]   = $line;
+				$line      = array();
+				$lineStart = $i + 1;
+				++$i;
+				if ( count( $lines ) >= $maxLines ) {
+					return $lines;
+				}
+				continue;
+			}
+			$candidate   = $line;
+			$candidate[] = $i;
+			if ( empty( $line ) || $fits( $candidate ) ) {
+				$line = $candidate;
+				++$i;
+				continue;
+			}
+			// 改行が必要。追い出しで境界を左へ動かせるか（現在の行が空にならない範囲で）。
+			$cut = $i;
+			while ( ( $cut - $lineStart ) > 1
+				&& ( self::isLineStartProhibited( (string) $chars[ $cut ] ) || self::isLineEndProhibited( (string) $chars[ $cut - 1 ] ) ) ) {
+				--$cut;
+			}
+			$offset    = $cut - $lineStart;
+			$lines[]   = array_slice( $line, 0, $offset );
+			$line      = array_slice( $line, $offset );
+			$lineStart = $cut;
+			if ( count( $lines ) >= $maxLines ) {
+				return $lines;
+			}
+		}
+		if ( ! empty( $line ) && count( $lines ) < $maxLines ) {
+			$lines[] = $line;
+		}
+		return $lines;
+	}
+
+	/**
 	 * 内側の矩形へ文字を描画する（縦書き／横書き）。
 	 *
 	 * @param \GdImage $image     画像。
@@ -367,42 +515,28 @@ final class Lettering {
 	private static function drawHorizontal( $image, string $font, int $size, array $chars, array $inner, int $color ): bool {
 		$lineHeight = max( 1, (int) ceil( $size * 1.35 ) );
 		$maxLines   = max( 1, (int) floor( $inner['h'] / $lineHeight ) );
-		$lines      = array();
-		$current    = '';
-		$currentW   = 0.0;
-
+		$widths     = array();
 		foreach ( $chars as $char ) {
 			if ( "\n" === $char ) {
-				$lines[] = $current;
-				$current = '';
-				$currentW = 0.0;
+				$widths[] = 0.0;
 				continue;
 			}
 			$bbox = @imagettfbbox( $size, 0, $font, $char ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- 不正フォントは戻り値 false で判定する。
 			if ( false === $bbox ) {
 				return false;
 			}
-			$charW = (float) max( 1, abs( $bbox[2] - $bbox[0] ) );
-			if ( '' !== $current && ( $currentW + $charW ) > $inner['w'] ) {
-				$lines[] = $current;
-				if ( count( $lines ) >= $maxLines ) {
-					$current = '';
-					break;
-				}
-				$current  = '';
-				$currentW = 0.0;
-			}
-			$current  .= $char;
-			$currentW += $charW;
+			$widths[] = (float) max( 1, abs( $bbox[2] - $bbox[0] ) );
 		}
-		if ( '' !== $current && count( $lines ) < $maxLines ) {
-			$lines[] = $current;
-		}
+		// 禁則処理つきで行を分割する（文字幅は上で求めた値を使う）。
+		$lines = self::wrapHorizontal( $chars, $widths, (float) $inner['w'], $maxLines );
 		if ( empty( $lines ) ) {
 			return true;
 		}
 
 		foreach ( $lines as $index => $line ) {
+			if ( '' === $line ) {
+				continue;
+			}
 			$bbox = @imagettfbbox( $size, 0, $font, $line ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- 不正フォントは戻り値 false で判定する。
 			if ( false === $bbox ) {
 				return false;
@@ -433,15 +567,13 @@ final class Lettering {
 		$perColumn = max( 1, (int) floor( $inner['h'] / $advance ) );
 		$colWidth  = max( 1, (int) ceil( $size * 1.25 ) );
 		$maxCols   = max( 1, (int) floor( $inner['w'] / $colWidth ) );
-		$columns   = array_chunk( $chars, $perColumn );
-		$columns   = array_slice( $columns, 0, $maxCols );
+		// 禁則処理つきで列を分割する（明示改行は新しい列にする）。
+		$columns   = self::wrapVertical( $chars, $perColumn, $maxCols );
 
-		foreach ( $columns as $colIndex => $columnChars ) {
-			$columnX = (int) round( $inner['x'] + $inner['w'] - ( ( $colIndex + 1 ) * $colWidth ) + ( ( $colWidth - $size ) / 2 ) );
+		foreach ( $columns as $colIndex => $column ) {
+			$columnX     = (int) round( $inner['x'] + $inner['w'] - ( ( $colIndex + 1 ) * $colWidth ) + ( ( $colWidth - $size ) / 2 ) );
+			$columnChars = '' === $column ? array() : mb_str_split( $column, 1, 'UTF-8' );
 			foreach ( $columnChars as $rowIndex => $char ) {
-				if ( "\n" === $char ) {
-					continue;
-				}
 				$y = (int) round( $inner['y'] + $size + ( $rowIndex * $advance ) );
 				if ( false === @imagettftext( $image, $size, 0, $columnX, $y, $color, $font, $char ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- 不正フォントは戻り値 false で判定する。
 					return false;
