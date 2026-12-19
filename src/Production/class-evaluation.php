@@ -216,6 +216,7 @@ final class Evaluation {
 			),
 			'files'      => $files,
 			'attempts'   => isset( $job['attempts'] ) ? (int) $job['attempts'] : 0,
+			'max_tokens' => 4096,
 		);
 		try {
 			$result = ( new Gateway() )->run( $task, $context, $options );

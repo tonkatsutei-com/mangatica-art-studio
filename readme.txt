@@ -4,7 +4,7 @@ Requires at least: 7.0
 Tested up to: 7.2
 Requires PHP: 8.3
 Requires Plugins: mangatica-core
-Stable tag: 0.12.0
+Stable tag: 0.13.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -83,6 +83,18 @@ The license is valid only when the returned product is `art-studio` and today's 
 Updates are shown on the standard WordPress Plugins screen through Plugin Update Checker (bundled under `lib/plugin-update-checker/`, v5.7). The plugin checks the public GitHub release repository (`tonkatsutei-com/mangatica-art-studio`, `main` branch) at most once every 12 hours and installs the GitHub-generated ZIP archive. The version is read from the plugin header (`Version:`) in the repository. Updates are offered regardless of the license state.
 
 == Changelog ==
+
+= 0.13.2 =
+* Bubble tail length is now capped relative to the bubble size (45 percent of the shorter bubble side, at least 16 px). The `tail_x` / `tail_y` point is used as the direction to point at, and the tail stops well before the target so it no longer reaches a speaker's face and covers the eyes or nose.
+* No changes to the license, update delivery, or stored drawing data.
+
+= 0.13.1 =
+* AI quality evaluation now requests up to 4096 output tokens (previously the default 2048). The evaluation response sometimes ran past the 2048 token limit and was cut off, which made the JSON validation fail and recorded the evaluation as unverified.
+* No changes to the license, update delivery, or stored drawing data.
+
+= 0.13.0 =
+* Speech bubble tails: storyboard panels may specify `tail_x` and `tail_y` (normalized 0-1 inside the panel) as the point the tail should aim at (for example the speaker's mouth). A white triangular tail with a black outline is drawn from the bubble edge toward that point; without the keys no tail is drawn.
+* No changes to the license, update delivery, or stored drawing data.
 
 = 0.12.0 =
 * Speech bubbles can now be placed toward the speaker: storyboard panels may specify `bubble_x` and `bubble_y` (normalized 0-1 inside the panel) to place the bubble centered at that point. Without these keys the previous auto sizing and top-right placement are used; manual bubble overrides (visual editing) still take priority and the editor shows the same placement.

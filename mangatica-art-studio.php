@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Mangatica Art Studio
  * Description:       Mangatica の作画拡張（ページ・コマ・ハイブリッド作画・視覚的編集）。Core の拡張 API で自己登録する。
- * Version:           0.12.0
+ * Version:           0.13.2
  * Requires at least: 7.0
  * Requires PHP:      8.3
  * Requires Plugins:  mangatica-core

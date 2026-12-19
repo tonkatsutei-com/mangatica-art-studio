@@ -79,10 +79,12 @@ final class Lettering {
 			$raw      = is_array( $panel ) && isset( $panel['dialogue'] ) ? (string) $panel['dialogue'] : '';
 			$text     = trim( mb_substr( sanitize_textarea_field( $raw ), 0, self::MAX_TEXT_LENGTH ) );
 			$position = self::bubblePosition( $panel );
+			$tail     = self::tailPosition( $panel );
 			$panels[ (string) $index ] = array(
 				'panel_no'        => $index,
 				'text'            => $text,
 				'bubble_position' => $position,
+				'tail'            => $tail,
 				'direction'       => $direction,
 				'bubble'          => 'speech',
 				'has_text'        => '' !== $text,
@@ -113,6 +115,28 @@ final class Lettering {
 		return array(
 			'x' => max( 0.0, min( 1.0, (float) $panel['bubble_x'] ) ),
 			'y' => max( 0.0, min( 1.0, (float) $panel['bubble_y'] ) ),
+		);
+	}
+
+	/**
+	 * 吹き出しのしっぽの先（コマ内の正規化座標 x / y、0〜1）を返す（未指定・不正なら null）。
+	 *
+	 * ネームのコマに `tail_x` / `tail_y` を入れると、吹き出しの縁からその点へ向かう
+	 * 三角のしっぽ（話者の口元を指す）を描く。
+	 *
+	 * @param mixed $panel ネームのコマ。
+	 * @return array{x:float,y:float}|null
+	 */
+	private static function tailPosition( $panel ): ?array {
+		if ( ! is_array( $panel ) || ! isset( $panel['tail_x'], $panel['tail_y'] ) ) {
+			return null;
+		}
+		if ( ! is_numeric( $panel['tail_x'] ) || ! is_numeric( $panel['tail_y'] ) ) {
+			return null;
+		}
+		return array(
+			'x' => max( 0.0, min( 1.0, (float) $panel['tail_x'] ) ),
+			'y' => max( 0.0, min( 1.0, (float) $panel['tail_y'] ) ),
 		);
 	}
 
@@ -331,6 +355,18 @@ final class Lettering {
 			imageellipse( $image, $cx, $cy, (int) $bubble['w'], (int) $bubble['h'], $black );
 			if ( function_exists( 'imagesetthickness' ) ) {
 				imagesetthickness( $image, 1 );
+			}
+			// しっぽ（吹き出しの縁から話者の口元へ向かう三角）。tail_x / tail_y の指定があるときだけ描く。
+			$tail = isset( $entry['tail'] ) && is_array( $entry['tail'] ) ? $entry['tail'] : null;
+			if ( is_array( $tail ) && isset( $tail['x'], $tail['y'] ) && is_numeric( $tail['x'] ) && is_numeric( $tail['y'] ) ) {
+				$pr = isset( $rects[ $panelNo ] ) && is_array( $rects[ $panelNo ] ) ? $rects[ $panelNo ] : array();
+				$px = (float) ( $pr['x'] ?? 0 );
+				$py = (float) ( $pr['y'] ?? 0 );
+				$pw = max( 1.0, (float) ( $pr['w'] ?? 0 ) );
+				$ph = max( 1.0, (float) ( $pr['h'] ?? 0 ) );
+				$tx = max( $px + 2.0, min( $px + $pw - 2.0, $px + max( 0.0, min( 1.0, (float) $tail['x'] ) ) * $pw ) );
+				$ty = max( $py + 2.0, min( $py + $ph - 2.0, $py + max( 0.0, min( 1.0, (float) $tail['y'] ) ) * $ph ) );
+				self::drawTail( $image, $bubble, $tx, $ty, $black, $white );
 			}
 			// 吹き出しは楕円のため、内側の領域は楕円に収まる矩形にする（各辺 18% ずつ内側へ取る）。
 			// 13% では矩形の四隅が楕円の外に出て、文字が吹き出しの外へはみ出す。
@@ -663,6 +699,74 @@ final class Lettering {
 			$widths[] = $w;
 		}
 		return $widths;
+	}
+
+	/**
+	 * 吹き出しのしっぽ（縁から先端へ向かう白い三角・黒枠）を描く。
+	 *
+	 * 先端が楕円の内側にある場合は描かない（0）。吹き出し本体を描いた後に呼び、
+	 * 付け根の弧の部分を白で塗ってから 2 辺を黒線で描く。
+	 *
+	 * @param \GdImage $image      画像。
+	 * @param array    $bubble     吹き出しのピクセル矩形。
+	 * @param float    $tipX       先端の x（ピクセル）。
+	 * @param float    $tipY       先端の y（ピクセル）。
+	 * @param int      $color      線の色。
+	 * @param int      $background 背景色。
+	 * @return bool 描画できたか。
+	 */
+	private static function drawTail( $image, array $bubble, float $tipX, float $tipY, int $color, int $background ): bool {
+		$cx = (float) $bubble['x'] + ( (float) $bubble['w'] / 2 );
+		$cy = (float) $bubble['y'] + ( (float) $bubble['h'] / 2 );
+		$rx = max( 1.0, (float) $bubble['w'] / 2 );
+		$ry = max( 1.0, (float) $bubble['h'] / 2 );
+		$dx = $tipX - $cx;
+		$dy = $tipY - $cy;
+		if ( 0.0 === $dx && 0.0 === $dy ) {
+			return false;
+		}
+		if ( ( ( $dx * $dx ) / ( $rx * $rx ) + ( $dy * $dy ) / ( $ry * $ry ) ) <= 1.0 ) {
+			return false; // 先端が楕円の内側なら描かない。
+		}
+		$theta = atan2( $dy, $dx );
+		// 先端は指定点へ向かう方向だけを使い、長さは吹き出しの大きさに応じて抑える
+		// （話者の顔まで届いて目や鼻を隠さないように）。
+		$cos   = cos( $theta );
+		$sin   = sin( $theta );
+		$edge  = 1.0 / sqrt( ( ( $cos * $cos ) / ( $rx * $rx ) ) + ( ( $sin * $sin ) / ( $ry * $ry ) ) ); // 縁までの距離。
+		$dist  = sqrt( ( $dx * $dx ) + ( $dy * $dy ) );
+		$maxL  = max( 16.0, min( (float) $bubble['w'], (float) $bubble['h'] ) * 0.45 );
+		$len   = min( $dist - $edge - 2.0, $maxL );
+		if ( $len < 4.0 ) {
+			return false;
+		}
+		$tipX  = $cx + ( $cos * ( $edge + $len ) );
+		$tipY  = $cy + ( $sin * ( $edge + $len ) );
+		$half  = 0.32; // 付け根の半角（rad）。
+		$grow  = 1.04;
+		$steps = 8;
+		$points = array();
+		for ( $i = 0; $i <= $steps; $i++ ) {
+			$a        = $theta - $half + ( ( 2 * $half * $i ) / $steps );
+			$points[] = (int) round( $cx + ( $rx * $grow ) * cos( $a ) );
+			$points[] = (int) round( $cy + ( $ry * $grow ) * sin( $a ) );
+		}
+		$points[] = (int) round( $tipX );
+		$points[] = (int) round( $tipY );
+		imagefilledpolygon( $image, $points, $background );
+		$sx = (int) round( $cx + ( $rx * $grow ) * cos( $theta - $half ) );
+		$sy = (int) round( $cy + ( $ry * $grow ) * sin( $theta - $half ) );
+		$ex = (int) round( $cx + ( $rx * $grow ) * cos( $theta + $half ) );
+		$ey = (int) round( $cy + ( $ry * $grow ) * sin( $theta + $half ) );
+		if ( function_exists( 'imagesetthickness' ) ) {
+			imagesetthickness( $image, 2 );
+		}
+		imageline( $image, $sx, $sy, (int) round( $tipX ), (int) round( $tipY ), $color );
+		imageline( $image, $ex, $ey, (int) round( $tipX ), (int) round( $tipY ), $color );
+		if ( function_exists( 'imagesetthickness' ) ) {
+			imagesetthickness( $image, 1 );
+		}
+		return true;
 	}
 
 	/**
