@@ -735,17 +735,21 @@ final class Lettering {
 		$sin   = sin( $theta );
 		$edge  = 1.0 / sqrt( ( ( $cos * $cos ) / ( $rx * $rx ) ) + ( ( $sin * $sin ) / ( $ry * $ry ) ) ); // 縁までの距離。
 		$dist  = sqrt( ( $dx * $dx ) + ( $dy * $dy ) );
-		$maxL  = max( 16.0, min( (float) $bubble['w'], (float) $bubble['h'] ) * 0.45 );
+		$maxL  = max( 8.0, min( (float) $bubble['w'], (float) $bubble['h'] ) * 0.225 );
 		$len   = min( $dist - $edge - 2.0, $maxL );
-		if ( $len < 4.0 ) {
+		if ( $len < 3.0 ) {
 			return false;
 		}
 		$tipX  = $cx + ( $cos * ( $edge + $len ) );
 		$tipY  = $cy + ( $sin * ( $edge + $len ) );
-		$half  = 0.32; // 付け根の半角（rad）。
+		$half  = 0.16; // 付け根の半角（rad）。従来の半分。
 		$grow  = 1.04;
-		$steps = 8;
-		$points = array();
+		$steps = 6;
+		// 塗りは吹き出しの中心まで含める。こうすると吹き出しとの境界部分の楕円の線も消える。
+		$points = array(
+			(int) round( $cx ),
+			(int) round( $cy ),
+		);
 		for ( $i = 0; $i <= $steps; $i++ ) {
 			$a        = $theta - $half + ( ( 2 * $half * $i ) / $steps );
 			$points[] = (int) round( $cx + ( $rx * $grow ) * cos( $a ) );

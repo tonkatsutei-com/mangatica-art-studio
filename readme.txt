@@ -4,7 +4,7 @@ Requires at least: 7.0
 Tested up to: 7.2
 Requires PHP: 8.3
 Requires Plugins: mangatica-core
-Stable tag: 0.13.2
+Stable tag: 0.13.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -83,6 +83,11 @@ The license is valid only when the returned product is `art-studio` and today's 
 Updates are shown on the standard WordPress Plugins screen through Plugin Update Checker (bundled under `lib/plugin-update-checker/`, v5.7). The plugin checks the public GitHub release repository (`tonkatsutei-com/mangatica-art-studio`, `main` branch) at most once every 12 hours and installs the GitHub-generated ZIP archive. The version is read from the plugin header (`Version:`) in the repository. Updates are offered regardless of the license state.
 
 == Changelog ==
+
+= 0.13.3 =
+* Bubble tail size halved: the tail root half-angle is now 9 degrees (was 18) and the maximum length is 22.5 percent of the shorter bubble side (was 45 percent; minimum 8 px).
+* The line where the tail meets the bubble is removed: the tail fill now also covers the bubble outline inside the tail root, so no arc line remains across the junction.
+* No changes to the license, update delivery, or stored drawing data.
 
 = 0.13.2 =
 * Bubble tail length is now capped relative to the bubble size (45 percent of the shorter bubble side, at least 16 px). The `tail_x` / `tail_y` point is used as the direction to point at, and the tail stops well before the target so it no longer reaches a speaker's face and covers the eyes or nose.
