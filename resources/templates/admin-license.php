@@ -81,6 +81,29 @@
 		<?php submit_button( __( '今すぐ再検証', 'mangatica-art-studio' ), 'secondary' ); ?>
 	</form>
 
+	<h2><?php esc_html_e( '文字合成の設定', 'mangatica-art-studio' ); ?></h2>
+	<p class="description"><?php esc_html_e( 'ページ合成時に、吹き出しとセリフの文字を画像へ描画します。同梱の Noto Sans JP（SIL OFL 1.1）を使用します。フォントを個別に指定した場合はそちらを優先します。', 'mangatica-art-studio' ); ?></p>
+	<table class="widefat striped mangatica-art-studio__table">
+		<tbody>
+			<tr>
+				<th scope="row"><?php esc_html_e( '使用するフォント', 'mangatica-art-studio' ); ?></th>
+				<td><?php echo $model['font_source']; ?></td>
+			</tr>
+		</tbody>
+	</table>
+	<form method="post" action="<?php echo $model['form_action']; ?>">
+		<input type="hidden" name="action" value="<?php echo $model['settings_action']; ?>" />
+		<input type="hidden" name="_wpnonce" value="<?php echo $model['settings_nonce']; ?>" />
+		<p>
+			<label for="mangatica-lettering-enabled">
+				<input type="checkbox" id="mangatica-lettering-enabled" name="<?php echo $model['lettering_field']; ?>" value="1"<?php echo $model['lettering_checked']; ?> />
+				<?php esc_html_e( '画像に吹き出しと文字を合成する', 'mangatica-art-studio' ); ?>
+			</label>
+		</p>
+		<p class="description"><?php esc_html_e( 'オフにすると、画像には文字を描かず、セリフは投稿本文に残ります。', 'mangatica-art-studio' ); ?></p>
+		<?php submit_button( __( '設定を保存', 'mangatica-art-studio' ) ); ?>
+	</form>
+
 	<h2><?php esc_html_e( 'Character Sheet の編集', 'mangatica-art-studio' ); ?></h2>
 	<p class="description"><?php esc_html_e( '人物の表情・衣装・三面図・禁止事項を編集します。値は作画プロンプトに反映されます（複数項目は読点・カンマ・改行で区切ります）。', 'mangatica-art-studio' ); ?></p>
 	<?php if ( ! $model['can_edit_sheet'] ) : ?>

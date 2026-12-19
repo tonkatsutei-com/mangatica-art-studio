@@ -14,10 +14,12 @@ use Mangatica\ArtStudio\License\Capabilities;
 use Mangatica\ArtStudio\License\Status;
 use Mangatica\ArtStudio\Production\Evaluation;
 use Mangatica\ArtStudio\Production\PageExporter;
+use Mangatica\ArtStudio\Production\Lettering;
 use Mangatica\ArtStudio\Production\Pipeline;
 use Mangatica\ArtStudio\Production\PostPublisher;
 use Mangatica\ArtStudio\Production\RenderState;
 use Mangatica\ArtStudio\Production\VisualEditor;
+use Mangatica\ArtStudio\System\Settings;
 use Mangatica\Character\CharacterRepository;
 use Mangatica\Episode\EpisodeRepository;
 use Mangatica\Work\WorkRepository;
@@ -95,6 +97,11 @@ final class AdminPage {
 	public const ACTION_EVALUATE = 'mangatica_art_studio_evaluate';
 
 	/**
+	 * 文字合成の設定の保存（admin-post）アクション。
+	 */
+	public const ACTION_SETTINGS = 'mangatica_art_studio_save_settings';
+
+	/**
 	 * 必要なケイパビリティ（Core の権限モデル）。
 	 */
 	public const CAPABILITY = 'manage_mangatica_licenses';
@@ -138,6 +145,7 @@ final class AdminPage {
 		add_action( 'admin_menu', array( __CLASS__, 'addMenu' ) );
 		add_action( 'admin_post_' . self::ACTION_SAVE, array( __CLASS__, 'handleSave' ) );
 		add_action( 'admin_post_' . self::ACTION_REFRESH, array( __CLASS__, 'handleRefresh' ) );
+		add_action( 'admin_post_' . self::ACTION_SETTINGS, array( __CLASS__, 'handleSettings' ) );
 		add_action( 'admin_post_' . self::ACTION_RENDER, array( __CLASS__, 'handleRender' ) );
 		add_action( 'admin_post_' . self::ACTION_EVALUATE, array( __CLASS__, 'handleEvaluate' ) );
 		add_action( 'admin_post_' . self::ACTION_EXPORT, array( __CLASS__, 'handleExport' ) );
@@ -233,6 +241,19 @@ final class AdminPage {
 		self::guard( self::ACTION_REFRESH );
 		Capabilities::refresh();
 		self::redirect( 'refreshed' );
+	}
+
+	/**
+	 * 文字合成の設定を保存する（admin-post）。
+	 *
+	 * @return void
+	 */
+	public static function handleSettings(): void {
+		self::guard( self::ACTION_SETTINGS );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() で nonce を検証済み。
+		$enabled = isset( $_POST['mangatica_lettering_enabled'] ) && '1' === (string) wp_unslash( (string) $_POST['mangatica_lettering_enabled'] );
+		Settings::update( array( 'lettering_enabled' => $enabled ) );
+		self::redirect( 'settings_saved' );
 	}
 
 	/**
@@ -883,7 +904,29 @@ final class AdminPage {
 			'editor_reset_action' => esc_attr( self::ACTION_LAYOUT_RESET ),
 			'editor_nonce'        => esc_attr( wp_create_nonce( self::ACTION_LAYOUT ) ),
 			'editor_reset_nonce'  => esc_attr( wp_create_nonce( self::ACTION_LAYOUT_RESET ) ),
+			'settings_action'     => esc_attr( self::ACTION_SETTINGS ),
+			'settings_nonce'      => esc_attr( wp_create_nonce( self::ACTION_SETTINGS ) ),
+			'lettering_enabled'   => Settings::isLetteringEnabled(),
+			'lettering_checked'   => Settings::isLetteringEnabled() ? ' checked="checked"' : '',
+			'lettering_field'     => 'mangatica_lettering_enabled',
+			'font_source'         => esc_html( self::fontSourceLabel() ),
 		);
+	}
+
+	/**
+	 * 使用するフォントの表示名を返す。
+	 *
+	 * @return string
+	 */
+	private static function fontSourceLabel(): string {
+		$source = Lettering::fontSource();
+		if ( 'custom' === $source ) {
+			return __( '個別指定のフォント（フィルタで指定）', 'mangatica-art-studio' );
+		}
+		if ( 'bundled' === $source ) {
+			return __( '同梱の Noto Sans JP（SIL OFL 1.1）', 'mangatica-art-studio' );
+		}
+		return __( 'なし（文字合成できません）', 'mangatica-art-studio' );
 	}
 
 	/**
@@ -1099,6 +1142,8 @@ final class AdminPage {
 				return esc_html__( '投稿は最新の内容です（変更はありません）。', 'mangatica-art-studio' );
 			case 'post_failed':
 				return esc_html__( '投稿を作成できませんでした。', 'mangatica-art-studio' );
+			case 'settings_saved':
+				return esc_html__( '文字合成の設定を保存しました。', 'mangatica-art-studio' );
 			default:
 				return '';
 		}

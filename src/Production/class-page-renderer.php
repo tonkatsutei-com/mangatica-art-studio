@@ -10,6 +10,7 @@ namespace Mangatica\ArtStudio\Production;
 use Mangatica\ArtStudio\Character\CharacterSheet;
 use Mangatica\ArtStudio\Layout\PageLayout;
 use Mangatica\ArtStudio\License\Capabilities;
+use Mangatica\ArtStudio\System\Settings as ArtStudioSettings;
 use Mangatica\Core\Settings;
 use Mangatica\Episode\EpisodeRepository;
 use Mangatica\Production\ProductionState;
@@ -363,6 +364,10 @@ final class PageRenderer {
 			'direction' => $direction,
 		);
 		if ( 0 === $texts ) {
+			return $base;
+		}
+		if ( ! ArtStudioSettings::isLetteringEnabled() ) {
+			$base['status'] = Lettering::STATUS_DISABLED;
 			return $base;
 		}
 		if ( '' === Lettering::fontPath() ) {

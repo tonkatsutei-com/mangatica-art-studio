@@ -4,7 +4,7 @@ Requires at least: 7.0
 Tested up to: 7.2
 Requires PHP: 8.3
 Requires Plugins: mangatica-core
-Stable tag: 0.10.0
+Stable tag: 0.11.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -17,7 +17,7 @@ Mangatica Art Studio is the drawing extension of the Mangatica family. It regist
 * Registers the features `manga.render.page`, `manga.render.panel`, and `manga.lettering.compose` with Core.
 * Renders pages and panels from the episode storyboard: page-by-page rendering (mode B), panel-by-panel rendering with GD page composition (mode C), and hybrid rendering that overlays only regenerated panels on a page base image (mode D).
 * Keeps panels independent: regenerating one panel leaves the other panels untouched and recomposes only the affected pages.
-* Stores dialogues in a separate lettering model (vertical or horizontal). Speech bubbles are drawn during composition only when a font is configured with the `mangatica_art_studio_font_path` filter (no fonts are bundled). Line wrapping follows Japanese kinsoku rules (line-start and line-end prohibited characters) and keeps explicit line breaks.
+* Stores dialogues in a separate lettering model (vertical or horizontal). Speech bubbles and text are drawn during composition with the bundled Noto Sans JP Regular font (SIL Open Font License 1.1; the license text is included in `resources/fonts/OFL.txt`). Lettering can be turned off in the Mangatica Art Studio settings, and a font set through the `mangatica_art_studio_font_path` filter takes priority. Line wrapping follows Japanese kinsoku rules (line-start and line-end prohibited characters) and keeps explicit line breaks.
 * Supports character sheets (turnaround, expressions, costumes, reference images) stored in the character extension data and used in drawing prompts.
 * Passes the character reference images (the reference images of the characters appearing in the panel, page, or cover) to the image generation call as reference images (up to 2 images by default; can be disabled with the `mangatica_art_studio_reference_images_enabled` filter).
 * AI quality evaluation (`artstudio.evaluate`): after pages are rendered or composed, the composed page images, storyboard, and dialogues are evaluated with the vision capability using the same criteria and weights as Core (character consistency 25, story coherence 20, dialogue 20, reading order 15, art style 10, image completeness 10). The result is stored per episode and shown on the Mangatica Art Studio screen. Evaluation uses the Core setting `ai_review_enabled`; when it cannot run (AI not connected, budget limit, no pages), the result is recorded as unverified and no failure is raised.
@@ -49,6 +49,14 @@ The response contains only the product name and the expiry date. No other produc
 
 For update checks, the plugin uses Plugin Update Checker with the public GitHub release repository (`https://github.com/tonkatsutei-com/mangatica-art-studio`). The plugin asks the GitHub API for the latest commit of the `main` branch and downloads the GitHub-generated ZIP archive when a newer version is available. No license key or site URL is sent to GitHub. TLS certificate verification is always enabled. The development repository (`tonkatsutei-com/mangatica-dev`) is private and is not contacted.
 
+= Bundled font =
+
+This plugin bundles the Noto Sans JP Regular font (`resources/fonts/NotoSansJP-Regular.ttf`) for speech-bubble lettering.
+
+* Font: Noto Sans JP Regular (static TrueType instance, weight 400). It is derived from the Noto Sans JP variable font from Google Fonts (<https://github.com/google/fonts/tree/main/ofl/notosansjp>) by instancing at weight 400 with fontTools. The font was otherwise not modified and the name is unchanged.
+* License: SIL Open Font License, Version 1.1. Copyright 2014-2021 Adobe (<http://www.adobe.com/>), with Reserved Font Name 'Source'. The license text is included in `resources/fonts/OFL.txt` (see also `resources/fonts/README.md`).
+* The font is not sold by itself. Keep the license text together with the font file when redistributing.
+
 == Installation ==
 
 1. Install and activate Mangatica-core and this extension.
@@ -75,6 +83,11 @@ The license is valid only when the returned product is `art-studio` and today's 
 Updates are shown on the standard WordPress Plugins screen through Plugin Update Checker (bundled under `lib/plugin-update-checker/`, v5.7). The plugin checks the public GitHub release repository (`tonkatsutei-com/mangatica-art-studio`, `main` branch) at most once every 12 hours and installs the GitHub-generated ZIP archive. The version is read from the plugin header (`Version:`) in the repository. Updates are offered regardless of the license state.
 
 == Changelog ==
+
+= 0.11.0 =
+* Bundled font for lettering: the plugin now bundles the Noto Sans JP Regular font (static TrueType instance, weight 400; SIL Open Font License 1.1, license text in `resources/fonts/OFL.txt`) and draws speech bubbles and dialogues with it during page composition by default.
+* New "Lettering settings" section on the Mangatica Art Studio screen: turn image text composition on or off (on by default; turning it off leaves the dialogues in the post body) and see which font is used (bundled or a font set through the `mangatica_art_studio_font_path` filter).
+* A font set through the `mangatica_art_studio_font_path` filter still takes priority; invalid font paths fall back to the bundled font. No changes to rendering prompts, the license, update delivery, or stored drawing data.
 
 = 0.10.0 =
 * Character reference images (image.reference): panel, page, and cover rendering now pass the character reference images (`character_reference` assets of the characters appearing in the artwork, up to 2 images, JPEG/PNG/WebP stored in the private storage) to the image generation call. The number of attached reference images is recorded in the asset metadata (`reference_count`). Disable with the `mangatica_art_studio_reference_images_enabled` filter; change the limit with `mangatica_art_studio_reference_images_limit` (1-4).

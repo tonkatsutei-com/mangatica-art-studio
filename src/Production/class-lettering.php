@@ -7,6 +7,8 @@
 
 namespace Mangatica\ArtStudio\Production;
 
+use Mangatica\ArtStudio\System\Settings;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -19,9 +21,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  * - 折り返しは禁則処理つき（行頭禁則・行末禁則に当たる位置では直前の文字を次の行・列へ送る追い出し）。
  *   縦書きは列、横書きは行で分割し、明示改行（`\n`）は新しい行・列にする。
  * - 吹き出しの位置・大きさは視覚的編集の上書き（`overrides['lettering'][panel_no]`・コマ基準の正規化座標）で変更できる。
- * - 描画には TrueType/OpenType フォントが必要。フォントは同梱せず、フィルタ
- *   `mangatica_art_studio_font_path` で絶対パスを指定したときだけ描画する（フォントの利用許諾は利用者が確認する）。
- * - フォント未設定の場合は吹き出しを描かず `font_missing` を返す（セリフは Core どおり投稿本文に残る）。
+ * - 描画には TrueType/OpenType フォントが必要。既定では同梱の Noto Sans JP Regular（SIL OFL 1.1）を使う。
+ *   フィルタ `mangatica_art_studio_font_path` で絶対パスを指定した場合はそちらを優先する（利用者のフォント許諾は利用者が確認する）。
+ * - 設定で文字合成を無効にした場合は吹き出しを描かず `disabled` を返す。利用可能なフォントが無い場合は `font_missing` を返す
+ *   （セリフは Core どおり投稿本文に残る）。
  */
 final class Lettering {
 
@@ -38,6 +41,7 @@ final class Lettering {
 	public const STATUS_NO_TEXT      = 'no_text';
 	public const STATUS_FONT_MISSING = 'font_missing';
 	public const STATUS_FONT_FAILED  = 'font_failed';
+	public const STATUS_DISABLED     = 'disabled';
 
 	/**
 	 * 1 コマあたりのセリフ最大長。
@@ -89,13 +93,48 @@ final class Lettering {
 	}
 
 	/**
-	 * 設定されたフォントの絶対パスを返す（未設定・利用不可なら空文字）。
+	 * 使用するフォントの絶対パスを返す（個別指定 → 同梱フォントの順。利用不可なら空文字）。
 	 *
 	 * @return string
 	 */
 	public static function fontPath(): string {
-		$path = (string) apply_filters( 'mangatica_art_studio_font_path', '' );
-		$path = trim( $path );
+		$path = self::validFontPath( trim( (string) apply_filters( 'mangatica_art_studio_font_path', '' ) ) );
+		if ( '' !== $path ) {
+			return $path;
+		}
+		return self::bundledFontPath();
+	}
+
+	/**
+	 * 同梱フォント（Noto Sans JP Regular・SIL OFL 1.1）の絶対パスを返す（無ければ空文字）。
+	 *
+	 * @return string
+	 */
+	public static function bundledFontPath(): string {
+		$base = defined( 'MANGATICA_ART_STUDIO_PLUGIN_DIR' ) ? MANGATICA_ART_STUDIO_PLUGIN_DIR : dirname( __DIR__, 2 ) . '/';
+		return self::validFontPath( $base . 'resources/fonts/NotoSansJP-Regular.ttf' );
+	}
+
+	/**
+	 * フォントの由来を返す（custom = 個別指定 / bundled = 同梱 / none = なし）。
+	 *
+	 * @return string
+	 */
+	public static function fontSource(): string {
+		$custom = self::validFontPath( trim( (string) apply_filters( 'mangatica_art_studio_font_path', '' ) ) );
+		if ( '' !== $custom ) {
+			return 'custom';
+		}
+		return '' !== self::bundledFontPath() ? 'bundled' : 'none';
+	}
+
+	/**
+	 * 読み込み可能なフォントファイル（.ttf / .otf）の絶対パスを返す（不正なら空文字）。
+	 *
+	 * @param string $path フォントのパス。
+	 * @return string
+	 */
+	private static function validFontPath( string $path ): string {
 		if ( '' === $path || ! is_readable( $path ) ) {
 			return '';
 		}
@@ -226,6 +265,10 @@ final class Lettering {
 			'direction' => $direction,
 		);
 		if ( 0 === $texts ) {
+			return $base;
+		}
+		if ( ! Settings::isLetteringEnabled() ) {
+			$base['status'] = self::STATUS_DISABLED;
 			return $base;
 		}
 		$font = self::fontPath();
