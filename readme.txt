@@ -4,7 +4,7 @@ Requires at least: 7.0
 Tested up to: 7.2
 Requires PHP: 8.3
 Requires Plugins: mangatica-core
-Stable tag: 0.13.3
+Stable tag: 0.13.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -83,6 +83,21 @@ The license is valid only when the returned product is `art-studio` and today's 
 Updates are shown on the standard WordPress Plugins screen through Plugin Update Checker (bundled under `lib/plugin-update-checker/`, v5.7). The plugin checks the public GitHub release repository (`tonkatsutei-com/mangatica-art-studio`, `main` branch) at most once every 12 hours and installs the GitHub-generated ZIP archive. The version is read from the plugin header (`Version:`) in the repository. Updates are offered regardless of the license state.
 
 == Changelog ==
+
+= 0.13.6 =
+* Changed: the 4-panel layout now uses a newspaper-like panel aspect ratio. Each panel is a 3:2 wide rectangle on a 720x2048 page (3:8, was 800x1600). The 4-panel page size is now 720x2048 and the aspect ratio hint is 3:8.
+* Changed: panel images for the 4-panel layout use a 3:2 aspect ratio hint (768x512 when explicit dimensions are enabled) instead of square 1:1, so artwork is no longer cropped when composed into the wide panels.
+* Changed: Art Studio posts now include the work title in the post title (prepended with " - " when the episode title does not contain it) and show the work title (and episode title) at the top of the post content.
+* No changes to the license, update delivery, or stored drawing data.
+
+= 0.13.5 =
+* Changed: the 4-panel layout now stacks the four panels vertically in one column (top to bottom), and each panel is a wide horizontal rectangle on a taller page (800x1600). The 4-panel page size is now 800x1600 (was 1024x1024) and the default reading order is top-to-bottom (was right-to-left).
+* Changed: the 4-panel layout label in the admin screen now reads as 4-panel vertical (top to bottom).
+* No changes to the license, update delivery, or stored drawing data.
+
+= 0.13.4 =
+* Changed: panel artwork prompts now explicitly ask for a single panel with no panel frames, gutters, dividers, or extra splits. Page artwork prompts now ask not to split each panel further or add extra frames.
+* No changes to the license, update delivery, or stored drawing data.
 
 = 0.13.3 =
 * Bubble tail size halved: the tail root half-angle is now 9 degrees (was 18) and the maximum length is 22.5 percent of the shorter bubble side (was 45 percent; minimum 8 px).
@@ -166,7 +181,7 @@ Updates are shown on the standard WordPress Plugins screen through Plugin Update
 
 = 0.3.0 =
 * Actual artwork rendering (alpha): page rendering (`artstudio.render.page`, mode B and hybrid base), panel rendering (`artstudio.render.panel`, mode C, partial regeneration), and page composition (`artstudio.compose.page`, GD composition and hybrid overlay).
-* Layout planning for 4-panel (2x2, right-to-left), vertical (1 column), single, and free row layouts.
+* Layout planning for 4-panel (vertical 1 column, top-to-bottom, wide panels), vertical (1 column), single, and free row layouts.
 * Independent dialogue data (vertical/horizontal lettering). Text is drawn only when a font path is set through the `mangatica_art_studio_font_path` filter; otherwise the result is reported as `font_missing` and dialogues stay in the post body.
 * Character sheets (turnaround, expressions, costumes, reference images) and asset library references used in prompts.
 * Asset Library section on the Art Studio screen: lists the assets of the latest works and lets you reuse an existing image asset as a character reference (`character_reference`) of a character of the same work.

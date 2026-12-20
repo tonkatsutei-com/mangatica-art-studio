@@ -301,7 +301,8 @@ final class PanelRenderer {
 	 * @return array
 	 */
 	private static function gatewayOptions( array $layoutOptions ): array {
-		$options = array( 'aspect_ratio' => '1:1' );
+		$layout  = isset( $layoutOptions['layout'] ) ? (string) $layoutOptions['layout'] : '';
+		$options = array( 'aspect_ratio' => PageLayout::panelAspectRatio( $layout ) );
 		if ( Settings::areImageDimensionsEnabled() ) {
 			$options['dimensions'] = PageLayout::panelDimensions( $layoutOptions );
 		}

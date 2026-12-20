@@ -1308,7 +1308,7 @@ final class AdminPage {
 			),
 			array(
 				'value' => '4koma',
-				'label' => esc_html__( '4コマ（2×2・右開き）', 'mangatica-art-studio' ),
+				'label' => esc_html__( '4コマ（縦並び・上から下）', 'mangatica-art-studio' ),
 			),
 			array(
 				'value' => 'vertical',

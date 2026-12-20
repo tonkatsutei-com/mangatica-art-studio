@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * ネームのコマ数とレイアウト指定から、ページ・コマの配置を決定的に計算する（EXT-A01 / EXT-A02）。
  *
- * - レイアウト: auto（作品形式から決定）/ 4koma（2×2）/ vertical（縦読み・1 列）/ single（1 コマ）/ free（行ごとのコマ数指定）。
+ * - レイアウト: auto（作品形式から決定）/ 4koma（縦 4 段・1 列・上から下・横長コマ）/ vertical（縦読み・1 列）/ single（1 コマ）/ free（行ごとのコマ数指定）。
  * - 読み順: rtl（日本の右開き・既定）/ ltr / ttb（上から下）。
  * - 座標はページ内の正規化値（0〜1）。実際のピクセルはページ寸法を掛けて求める。
  */
@@ -171,13 +171,20 @@ final class PageLayout {
 					'height' => 1600,
 				);
 				break;
+			case self::LAYOUT_4KOMA:
+				// 4 コマは縦に並べる（各コマは新聞の 4 コマ漫画並みの横長長方形）。ページは 3:8 の縦長。
+				// 720×2048 の 4 段・横長コマの比率は (720×0.94)/(2048×0.22) ≒ 1.50（3:2）。
+				$default = array(
+					'width'  => 720,
+					'height' => 2048,
+				);
+				break;
 			case self::LAYOUT_SINGLE:
 				$default = array(
 					'width'  => 768,
 					'height' => 576,
 				);
 				break;
-			case self::LAYOUT_4KOMA:
 			case self::LAYOUT_FREE:
 			default:
 				$default = array(
@@ -207,15 +214,30 @@ final class PageLayout {
 	/**
 	 * コマ画像の寸法（ピクセル）を返す。
 	 *
-	 * @param array $options panel_width / panel_height。
+	 * 4 コマはページのセル比率（3:2）に合わせた横長（768×512）を既定にする。
+	 * コマ画像をセルの比率に合わせて生成し、合成時の cover 切り抜きで絵が欠けないようにする。
+	 * layout の指定が無いときは従来どおり 512×512。
+	 *
+	 * @param array $options layout / panel_width / panel_height。
 	 * @return array{width:int,height:int}
 	 */
 	public static function panelDimensions( array $options = array() ): array {
-		$width  = isset( $options['panel_width'] ) ? (int) $options['panel_width'] : 512;
-		$height = isset( $options['panel_height'] ) ? (int) $options['panel_height'] : 512;
+		$layout  = isset( $options['layout'] ) ? self::resolveLayout( (string) $options['layout'], $options ) : null;
+		$default = array(
+			'width'  => 512,
+			'height' => 512,
+		);
+		if ( ! is_wp_error( $layout ) && self::LAYOUT_4KOMA === $layout ) {
+			$default = array(
+				'width'  => 768,
+				'height' => 512,
+			);
+		}
+		$width  = isset( $options['panel_width'] ) ? (int) $options['panel_width'] : $default['width'];
+		$height = isset( $options['panel_height'] ) ? (int) $options['panel_height'] : $default['height'];
 		$raw    = array(
-			'width'  => self::clampDimension( $width, 512 ),
-			'height' => self::clampDimension( $height, 512 ),
+			'width'  => self::clampDimension( $width, $default['width'] ),
+			'height' => self::clampDimension( $height, $default['height'] ),
 		);
 		$filtered = apply_filters( 'mangatica_art_studio_panel_dimensions', $raw, $options );
 		if ( is_array( $filtered ) && isset( $filtered['width'], $filtered['height'] ) ) {
@@ -225,6 +247,21 @@ final class PageLayout {
 			);
 		}
 		return $raw;
+	}
+
+	/**
+	 * コマ画像のアスペクト比を返す（寸法指定を使わないプロバイダ向け）。
+	 *
+	 * 4 コマはセル比率と同じ 3:2（横長）、それ以外は 1:1。
+	 * 3:2 は画像プロバイダの標準アスペクト比（Google 等は dimensions の width/height を受け付けないため、
+	 * 寸法指定が使えないプロバイダでも横長コマにできる比率を選ぶ）。
+	 *
+	 * @param string $layout レイアウト種別。
+	 * @return string
+	 */
+	public static function panelAspectRatio( string $layout ): string {
+		$resolved = self::resolveLayout( $layout, array() );
+		return ( ! is_wp_error( $resolved ) && self::LAYOUT_4KOMA === $resolved ) ? '3:2' : '1:1';
 	}
 
 	/**
@@ -238,9 +275,10 @@ final class PageLayout {
 		switch ( self::resolveLayoutOrFallback( $layout, $options ) ) {
 			case self::LAYOUT_VERTICAL:
 				return '9:16';
+			case self::LAYOUT_4KOMA:
+				return '3:8';
 			case self::LAYOUT_SINGLE:
 				return '4:3';
-			case self::LAYOUT_4KOMA:
 			case self::LAYOUT_FREE:
 			default:
 				return '1:1';
@@ -263,7 +301,7 @@ final class PageLayout {
 				return '自由レイアウト';
 			case self::LAYOUT_4KOMA:
 			default:
-				return '4コマ（2×2）';
+				return '4コマ（縦並び）';
 		}
 	}
 
@@ -298,7 +336,7 @@ final class PageLayout {
 		if ( in_array( $reading, $allowed, true ) ) {
 			return $reading;
 		}
-		if ( self::LAYOUT_VERTICAL === $layout ) {
+		if ( self::LAYOUT_VERTICAL === $layout || self::LAYOUT_4KOMA === $layout ) {
 			return self::READING_TTB;
 		}
 		if ( self::LAYOUT_SINGLE === $layout ) {
@@ -308,22 +346,13 @@ final class PageLayout {
 	}
 
 	/**
-	 * 4 コマレイアウトの行構成を返す。
+	 * 4 コマレイアウトの行構成を返す（縦に 1 列で並べる・各コマは横長長方形）。
 	 *
 	 * @param int $count そのページのコマ数（1〜4）。
 	 * @return int[]
 	 */
 	private static function rowsFor4koma( int $count ): array {
-		switch ( $count ) {
-			case 4:
-				return array( 2, 2 );
-			case 3:
-				return array( 2, 1 );
-			case 2:
-				return array( 2 );
-			default:
-				return array( 1 );
-		}
+		return array_fill( 0, max( 1, min( 4, $count ) ), 1 );
 	}
 
 	/**

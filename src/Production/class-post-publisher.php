@@ -486,11 +486,24 @@ final class PostPublisher {
 		if ( ! empty( $lettering ) ) {
 			$dialogues = $lettering;
 		}
+		$workName  = trim( (string) ( $work['name'] ?? '' ) );
+		$baseTitle = (string) ( $base['title'] ?? '' );
+		$title     = $baseTitle;
+		if ( '' !== $workName ) {
+			if ( '' === $title ) {
+				$title = $workName;
+			} elseif ( false === strpos( $title, $workName ) ) {
+				// 記事のタイトルに作品のタイトルを付ける（エピソードタイトルに既に含む場合は重複させない）。
+				$title = $workName . ' - ' . $title;
+			}
+		}
 		return array(
-			'title'     => (string) ( $base['title'] ?? '' ),
-			'summary'   => (string) ( $base['summary'] ?? '' ),
-			'dialogues' => $dialogues,
-			'notice'    => (string) ( $base['notice'] ?? '' ),
+			'title'         => $title,
+			'work_title'    => $workName,
+			'episode_title' => $baseTitle,
+			'summary'       => (string) ( $base['summary'] ?? '' ),
+			'dialogues'     => $dialogues,
+			'notice'        => (string) ( $base['notice'] ?? '' ),
 		);
 	}
 
@@ -526,10 +539,12 @@ final class PostPublisher {
 		$html = self::renderTemplate(
 			'post-content',
 			array(
-				'pages'     => $pages,
-				'summary'   => esc_html( $composed['summary'] ),
-				'dialogues' => $dialogues,
-				'notice'    => esc_html( $composed['notice'] ),
+				'work_title'    => esc_html( (string) ( $composed['work_title'] ?? '' ) ),
+				'episode_title' => esc_html( (string) ( $composed['episode_title'] ?? '' ) ),
+				'pages'         => $pages,
+				'summary'       => esc_html( $composed['summary'] ),
+				'dialogues'     => $dialogues,
+				'notice'        => esc_html( $composed['notice'] ),
 			)
 		);
 		return wp_kses_post( $html );

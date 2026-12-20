@@ -6,6 +6,8 @@
  *
  * @package Mangatica\ArtStudio
  *
+ * @var string $work_title    作品のタイトル（esc_html 済み）。
+ * @var string $episode_title エピソード（投稿）のタイトル（esc_html 済み）。
  * @var array  $pages     ページ画像一覧（url / alt とも実行コードがエスケープ済み）。
  * @var string $summary   概要（esc_html 済み）。
  * @var array  $dialogues セリフ一覧（label / text とも esc_html 済み）。
@@ -18,6 +20,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- 動的な値は PostPublisher がエスケープ済み。
 ?>
+<?php if ( '' !== $work_title ) : ?>
+<h2 class="mangatica-work-title"><?php echo $work_title; ?></h2>
+<?php endif; ?>
+<?php if ( '' !== $episode_title && $episode_title !== $work_title ) : ?>
+<p class="mangatica-episode-title"><?php echo $episode_title; ?></p>
+<?php endif; ?>
 <?php foreach ( $pages as $mangatica_page ) : ?>
 <figure class="wp-block-image size-large">
 	<img src="<?php echo $mangatica_page['url']; ?>" alt="<?php echo $mangatica_page['alt']; ?>" />
