@@ -122,3 +122,80 @@
 	gap: 0.25em;
 	align-items: center;
 }
+
+/* Character Sheet の編集（1 行 1 項目・ラベル幅を揃える） */
+.mangatica-art-studio__sheet-field {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 0.25em 0.6em;
+	margin-bottom: 0.6em;
+}
+
+.mangatica-art-studio__sheet-field > label {
+	flex: 0 0 8em;
+	padding-top: 0.35em;
+	line-height: 1.4;
+}
+
+.mangatica-art-studio__sheet-field > input.regular-text,
+.mangatica-art-studio__sheet-field > textarea {
+	flex: 1 1 22em;
+	max-width: 100%;
+	margin: 0;
+}
+
+/* タブ（ライセンス / 設定 / 素材・人物 / 作画） */
+.mangatica-art-studio__tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin: 1em 0 0;
+	border-bottom: 1px solid #c3c4c7;
+}
+
+.mangatica-art-studio__tab {
+	padding: 8px 14px;
+	border: 1px solid transparent;
+	border-bottom: none;
+	color: #1d2327;
+	text-decoration: none;
+}
+
+.mangatica-art-studio__tab.is-active {
+	margin-bottom: -1px;
+	border-color: #c3c4c7;
+	background: #fff;
+	font-weight: 600;
+}
+
+.mangatica-art-studio__panels {
+	margin-top: 1em;
+}
+
+.mangatica-art-studio__panel[hidden] {
+	display: none;
+}
+
+/* ページング（エピソード一覧・ページ別ボタン） */
+.mangatica-art-studio__paging {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5em;
+	margin: 0.5em 0;
+}
+
+.mangatica-art-studio__paging-label {
+	color: #50575e;
+}
+
+.mangatica-art-studio__export-pages {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 2px;
+}
+
+.mangatica-art-studio__export-page[hidden] {
+	display: none;
+}

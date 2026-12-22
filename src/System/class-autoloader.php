@@ -37,6 +37,22 @@ class Autoloader {
 	 * @return void
 	 */
 	public static function load( string $class ): void {
+		$base         = defined( 'MANGATICA_ART_STUDIO_PLUGIN_DIR' ) ? MANGATICA_ART_STUDIO_PLUGIN_DIR : dirname( __DIR__, 2 ) . '/';
+		$sharedPrefix = 'Mangatica\\Shared\\';
+		if ( 0 === strpos( $class, $sharedPrefix ) ) {
+			$relative = substr( $class, strlen( $sharedPrefix ) );
+			$parts    = explode( '\\', $relative );
+			$short    = (string) array_pop( $parts );
+			if ( '' === $short ) {
+				return;
+			}
+			$dir  = empty( $parts ) ? '' : implode( '/', $parts ) . '/';
+			$file = $base . 'includes/shared/src/' . $dir . 'class-' . self::kebab( $short ) . '.php';
+			if ( is_readable( $file ) ) {
+				require_once $file;
+			}
+			return;
+		}
 		if ( 0 !== strpos( $class, self::PREFIX ) ) {
 			return;
 		}
@@ -47,7 +63,6 @@ class Autoloader {
 			return;
 		}
 		$dir  = empty( $parts ) ? '' : implode( '/', $parts ) . '/';
-		$base = defined( 'MANGATICA_ART_STUDIO_PLUGIN_DIR' ) ? MANGATICA_ART_STUDIO_PLUGIN_DIR : dirname( __DIR__, 2 ) . '/';
 		$file = $base . 'src/' . $dir . 'class-' . self::kebab( $short ) . '.php';
 		if ( is_readable( $file ) ) {
 			require_once $file;

@@ -109,9 +109,14 @@ final class PageLayout {
 			$perPage = isset( $options['panels_per_page'] ) ? (int) $options['panels_per_page'] : 4;
 			$perPage = max( 1, min( self::MAX_ROWS, $perPage ) );
 		} elseif ( self::LAYOUT_FREE === $layout ) {
-			$freeRows = self::normalizeRows( isset( $options['rows'] ) ? $options['rows'] : null );
-			if ( is_wp_error( $freeRows ) ) {
-				return $freeRows;
+			if ( self::hasRowSpec( $options ) ) {
+				$freeRows = self::normalizeRows( $options['rows'] );
+				if ( is_wp_error( $freeRows ) ) {
+					return $freeRows;
+				}
+			} else {
+				// 行の指定が無いときはコマ数に合わせて 2 列の格子で自動配置する（例: 8 コマ → 2×4）。
+				$freeRows = self::gridRows( $panelTotal );
 			}
 			$perPage = array_sum( $freeRows );
 		}
@@ -156,6 +161,86 @@ final class PageLayout {
 	}
 
 	/**
+	 * 頁構造のネーム（頁ごとのコマ数）に沿って配置計画を返す（頁境界を保つ）。
+	 *
+	 * `plan()` はコマ総数を一定数ずつ割るが、この関数はネームの頁（1 頁 = 1〜8 コマ等）をそのまま 1 頁として扱う。
+	 *
+	 * @param int[] $pageCounts 頁ごとのコマ数（1〜12）。
+	 * @param array $options    layout / reading / rows / panels_per_page / format。
+	 * @return array|\WP_Error
+	 */
+	public static function planFromPages( array $pageCounts, array $options = array() ) {
+		$counts = array();
+		foreach ( array_values( $pageCounts ) as $c ) {
+			$c = (int) $c;
+			if ( $c < 1 || $c > self::MAX_PANELS ) {
+				return new \WP_Error( 'invalid_panel_count', '1 ページのコマ数は 1〜12 の範囲で指定してください。' );
+			}
+			$counts[] = $c;
+		}
+		if ( empty( $counts ) ) {
+			return new \WP_Error( 'invalid_panel_count', 'コマ数は 1〜12 の範囲で指定してください。' );
+		}
+		$layout = self::resolveLayout( isset( $options['layout'] ) ? (string) $options['layout'] : self::LAYOUT_AUTO, $options );
+		if ( is_wp_error( $layout ) ) {
+			return $layout;
+		}
+		$reading  = self::resolveReading( $layout, isset( $options['reading'] ) ? (string) $options['reading'] : '' );
+		$freeRows = array();
+		if ( self::LAYOUT_FREE === $layout && self::hasRowSpec( $options ) ) {
+			$freeRows = self::normalizeRows( $options['rows'] );
+			if ( is_wp_error( $freeRows ) ) {
+				return $freeRows;
+			}
+		}
+
+		$pages  = array();
+		$next   = 1;
+		$pageNo = 0;
+		foreach ( $counts as $count ) {
+			++$pageNo;
+			$rows     = self::rowsForPagedPage( $layout, $freeRows, $count );
+			$numbers  = range( $next, $next + $count - 1 );
+			$next    += $count;
+			$pages[]  = self::buildPage( $pageNo, $rows, $numbers, $reading );
+		}
+
+		$panelPages = array();
+		foreach ( $pages as $page ) {
+			foreach ( $page['panels'] as $panel ) {
+				$panelPages[ (int) $panel['no'] ] = (int) $page['page_no'];
+			}
+		}
+
+		return array(
+			'layout'      => $layout,
+			'reading'     => $reading,
+			'panel_total' => $next - 1,
+			'page_count'  => count( $pages ),
+			'pages'       => $pages,
+			'panel_pages' => $panelPages,
+		);
+	}
+
+	/**
+	 * 規定のページサイズ（名前付き・`page_size` オプションで参照）。width=0 はレイアウト既定。
+	 *
+	 * @return array<string, array{width:int,height:int}>
+	 */
+	public static function pageSizes(): array {
+		return array(
+			'default'  => array(
+				'width'  => 0,
+				'height' => 0,
+			),
+			'tankobon' => array(
+				'width'  => 1088,
+				'height' => 1536,
+			),
+		);
+	}
+
+	/**
 	 * ページ寸法（ピクセル）を返す。
 	 *
 	 * @param string $layout  レイアウト種別。
@@ -192,6 +277,16 @@ final class PageLayout {
 					'height' => 1024,
 				);
 				break;
+		}
+
+		// 規定サイズ（page_size）が指定されていれば、レイアウト既定を上書きする。
+		$pageSize = isset( $options['page_size'] ) ? (string) $options['page_size'] : '';
+		$sizes    = self::pageSizes();
+		if ( '' !== $pageSize && isset( $sizes[ $pageSize ] ) && (int) $sizes[ $pageSize ]['width'] > 0 ) {
+			$default = array(
+				'width'  => (int) $sizes[ $pageSize ]['width'],
+				'height' => (int) $sizes[ $pageSize ]['height'],
+			);
 		}
 
 		$width  = isset( $options['width'] ) ? (int) $options['width'] : $default['width'];
@@ -353,6 +448,70 @@ final class PageLayout {
 	 */
 	private static function rowsFor4koma( int $count ): array {
 		return array_fill( 0, max( 1, min( 4, $count ) ), 1 );
+	}
+
+	/**
+	 * 頁構造の 1 頁分の行構成を返す。
+	 *
+	 * @param string $layout   確定レイアウト。
+	 * @param int[]  $freeRows 自由レイアウトの行構成。
+	 * @param int    $count    その頁のコマ数。
+	 * @return int[]
+	 */
+	private static function rowsForPagedPage( string $layout, array $freeRows, int $count ): array {
+		if ( self::LAYOUT_FREE === $layout && ! empty( $freeRows ) ) {
+			$rows = self::trimRows( $freeRows, $count );
+			$sum  = array_sum( $rows );
+			if ( $sum < $count ) {
+				$rows = array_merge( $rows, self::gridRows( $count - $sum ) );
+			}
+			return $rows;
+		}
+		if ( self::LAYOUT_FREE === $layout || self::LAYOUT_SINGLE === $layout ) {
+			return self::gridRows( $count );
+		}
+		// 4koma / vertical は縦 1 列。
+		return array_fill( 0, max( 1, $count ), 1 );
+	}
+
+	/**
+	 * コマ数を 2 列の格子へ振り分ける行構成を返す（例: 4 → [2,2]、6 → [2,2,2]、3 → [2,1]）。
+	 *
+	 * @param int $count コマ数。
+	 * @return int[]
+	 */
+	private static function gridRows( int $count ): array {
+		$count  = max( 1, $count );
+		$rows   = array();
+		$remain = $count;
+		while ( $remain > 0 ) {
+			$take    = min( 2, $remain );
+			$rows[]  = $take;
+			$remain -= $take;
+		}
+		return $rows;
+	}
+
+	/**
+	 * 自由レイアウトの行指定（rows）が渡されているかを判定する。
+	 *
+	 * 空・未指定のときは、コマ数に合わせた 2 列の格子で自動配置する。
+	 *
+	 * @param array $options オプション。
+	 * @return bool
+	 */
+	private static function hasRowSpec( array $options ): bool {
+		if ( ! isset( $options['rows'] ) ) {
+			return false;
+		}
+		$rows = $options['rows'];
+		if ( is_string( $rows ) ) {
+			return '' !== trim( $rows );
+		}
+		if ( is_array( $rows ) ) {
+			return ! empty( $rows );
+		}
+		return false;
 	}
 
 	/**

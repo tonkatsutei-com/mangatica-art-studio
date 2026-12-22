@@ -9,6 +9,7 @@ namespace Mangatica\ArtStudio\Production;
 
 use Mangatica\ArtStudio\Character\CharacterSheet;
 use Mangatica\ArtStudio\Layout\PageLayout;
+use Mangatica\Shared\Prompt\ArtPrompt;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -33,12 +34,8 @@ final class PromptBuilder {
 	 * @return string
 	 */
 	public static function panel( array $snapshot, array $panel, array $page, array $sheets = array(), array $options = array() ): string {
-		$title   = isset( $snapshot['work_name'] ) ? (string) $snapshot['work_name'] : '';
-		$style   = isset( $snapshot['style_bible'] ) && is_array( $snapshot['style_bible'] ) ? $snapshot['style_bible'] : array();
-		$story   = isset( $snapshot['story_bible'] ) && is_array( $snapshot['story_bible'] ) ? $snapshot['story_bible'] : array();
-		$art     = isset( $style['art_style'] ) && '' !== (string) $style['art_style'] ? (string) $style['art_style'] : 'モノクロの日本マンガ、白黒線画、スクリーントーン';
-		$setting = isset( $story['setting'] ) ? (string) $story['setting'] : '';
-		$pageNo  = isset( $page['page_no'] ) ? (int) $page['page_no'] : 1;
+		$title  = isset( $snapshot['work_name'] ) ? (string) $snapshot['work_name'] : '';
+		$pageNo = isset( $page['page_no'] ) ? (int) $page['page_no'] : 1;
 		$no      = isset( $panel['no'] ) ? (int) $panel['no'] : 1;
 		$layout  = isset( $page['layout'] ) ? (string) $page['layout'] : PageLayout::LAYOUT_4KOMA;
 		$reading = isset( $page['reading'] ) ? (string) $page['reading'] : PageLayout::READING_RTL;
@@ -53,11 +50,10 @@ final class PromptBuilder {
 		);
 		$lines[] = '文字・吹き出し・セリフ・効果音・記号は一切描かないでください（セリフは別途、投稿本文に合成します）。';
 		$lines[] = '単一のコマだけを描いてください。コマ枠・枠線・コマ割り・分割線・パネル境界は一切描かないでください。余白いっぱいに 1 つの構図だけを描いてください。';
-		$lines[] = '既存の第三者の著作物を複製せず、オリジナルの表現にしてください。';
+		$lines[] = ArtPrompt::originalityRule();
 		$lines[] = '作品: ' . $title;
-		$lines[] = '画風: ' . $art;
-		if ( '' !== $setting ) {
-			$lines[] = '世界観: ' . mb_substr( $setting, 0, 400 );
+		foreach ( ArtPrompt::styleLines( $snapshot ) as $styleLine ) {
+			$lines[] = $styleLine;
 		}
 
 		$composition = isset( $panel['composition'] ) ? trim( (string) $panel['composition'] ) : '';
@@ -92,12 +88,8 @@ final class PromptBuilder {
 	 * @return string
 	 */
 	public static function page( array $snapshot, array $page, array $panels, array $sheets = array(), array $options = array() ): string {
-		$title   = isset( $snapshot['work_name'] ) ? (string) $snapshot['work_name'] : '';
-		$style   = isset( $snapshot['style_bible'] ) && is_array( $snapshot['style_bible'] ) ? $snapshot['style_bible'] : array();
-		$story   = isset( $snapshot['story_bible'] ) && is_array( $snapshot['story_bible'] ) ? $snapshot['story_bible'] : array();
-		$art     = isset( $style['art_style'] ) && '' !== (string) $style['art_style'] ? (string) $style['art_style'] : 'モノクロの日本マンガ、白黒線画、スクリーントーン';
-		$setting = isset( $story['setting'] ) ? (string) $story['setting'] : '';
-		$pageNo  = isset( $page['page_no'] ) ? (int) $page['page_no'] : 1;
+		$title  = isset( $snapshot['work_name'] ) ? (string) $snapshot['work_name'] : '';
+		$pageNo = isset( $page['page_no'] ) ? (int) $page['page_no'] : 1;
 		$layout  = isset( $page['layout'] ) ? (string) $page['layout'] : PageLayout::LAYOUT_4KOMA;
 		$reading = isset( $page['reading'] ) ? (string) $page['reading'] : PageLayout::READING_RTL;
 		$items   = isset( $page['panel_numbers'] ) && is_array( $page['panel_numbers'] ) ? $page['panel_numbers'] : array();
@@ -111,12 +103,11 @@ final class PromptBuilder {
 			PageLayout::readingLabel( $reading )
 		);
 		$lines[] = '文字・吹き出し・セリフ・効果音・記号は一切描かないでください（セリフは別途、投稿本文に合成します）。';
-		$lines[] = '既存の第三者の著作物を複製せず、オリジナルの表現にしてください。';
+		$lines[] = ArtPrompt::originalityRule();
 		$lines[] = '指定のコマ数とレイアウトに従ってページを描いてください。各コマの中をさらに分割したり、余分な枠を追加したりしないでください。';
 		$lines[] = '作品: ' . $title;
-		$lines[] = '画風: ' . $art;
-		if ( '' !== $setting ) {
-			$lines[] = '世界観: ' . mb_substr( $setting, 0, 400 );
+		foreach ( ArtPrompt::styleLines( $snapshot ) as $styleLine ) {
+			$lines[] = $styleLine;
 		}
 
 		$allNames = array();
@@ -164,25 +155,20 @@ final class PromptBuilder {
 	 * @return string
 	 */
 	public static function cover( array $snapshot, array $episode, array $panels = array(), array $sheets = array(), array $options = array() ): string {
-		$title   = isset( $snapshot['work_name'] ) ? (string) $snapshot['work_name'] : '';
-		$style   = isset( $snapshot['style_bible'] ) && is_array( $snapshot['style_bible'] ) ? $snapshot['style_bible'] : array();
-		$story   = isset( $snapshot['story_bible'] ) && is_array( $snapshot['story_bible'] ) ? $snapshot['story_bible'] : array();
-		$art     = isset( $style['art_style'] ) && '' !== (string) $style['art_style'] ? (string) $style['art_style'] : 'モノクロの日本マンガ、白黒線画、スクリーントーン';
-		$setting = isset( $story['setting'] ) ? (string) $story['setting'] : '';
-		$number  = isset( $episode['episode_number'] ) ? (int) $episode['episode_number'] : 0;
+		$title  = isset( $snapshot['work_name'] ) ? (string) $snapshot['work_name'] : '';
+		$number = isset( $episode['episode_number'] ) ? (int) $episode['episode_number'] : 0;
 		$epTitle = isset( $episode['title'] ) ? trim( (string) $episode['title'] ) : '';
 
 		$lines   = array();
 		$lines[] = 'モノクロの日本マンガの表紙（カバー画像）。作品の雰囲気が伝わる構図、白黒の線画、スクリーントーン。';
 		$lines[] = '文字・タイトル・吹き出し・セリフ・効果音・記号は一切描かないでください（タイトルは別途、投稿に表示します）。';
-		$lines[] = '既存の第三者の著作物を複製せず、オリジナルの表現にしてください。';
+		$lines[] = ArtPrompt::originalityRule();
 		$lines[] = '作品: ' . $title;
 		if ( $number > 0 ) {
 			$lines[] = '話数: 第' . $number . '話' . ( '' !== $epTitle ? '「' . mb_substr( $epTitle, 0, 80 ) . '」' : '' );
 		}
-		$lines[] = '画風: ' . $art;
-		if ( '' !== $setting ) {
-			$lines[] = '世界観: ' . mb_substr( $setting, 0, 400 );
+		foreach ( ArtPrompt::styleLines( $snapshot ) as $styleLine ) {
+			$lines[] = $styleLine;
 		}
 
 		$names = array();

@@ -17,6 +17,14 @@
 		<div class="notice notice-success is-dismissible"><p><?php echo $model['notice']; ?></p></div>
 	<?php endif; ?>
 
+	<nav class="mangatica-art-studio__tabs" role="tablist" aria-label="<?php esc_attr_e( 'Art Studio のセクション', 'mangatica-art-studio' ); ?>">
+		<?php foreach ( $model['tabs'] as $tab ) : ?>
+			<a class="mangatica-art-studio__tab<?php echo $tab['active'] ? ' is-active' : ''; ?>" id="mangatica-tab-<?php echo esc_attr( $tab['key'] ); ?>" href="#mangatica-panel-<?php echo esc_attr( $tab['key'] ); ?>" role="tab" aria-controls="mangatica-panel-<?php echo esc_attr( $tab['key'] ); ?>" aria-selected="<?php echo $tab['active'] ? 'true' : 'false'; ?>" data-mangatica-tab="<?php echo esc_attr( $tab['key'] ); ?>"><?php echo $tab['label']; ?></a>
+		<?php endforeach; ?>
+	</nav>
+	<div class="mangatica-art-studio__panels" data-mangatica-tabpanels>
+		<div class="mangatica-art-studio__panel" id="mangatica-panel-license" role="tabpanel" aria-labelledby="mangatica-tab-license" data-mangatica-tabpanel="license">
+
 	<h2><?php esc_html_e( 'ライセンスの状態', 'mangatica-art-studio' ); ?></h2>
 	<table class="widefat striped mangatica-art-studio__table">
 		<tbody>
@@ -80,9 +88,12 @@
 		<input type="hidden" name="_wpnonce" value="<?php echo $model['nonce_refresh']; ?>" />
 		<?php submit_button( __( '今すぐ再検証', 'mangatica-art-studio' ), 'secondary' ); ?>
 	</form>
+		</div>
+
+		<div class="mangatica-art-studio__panel" id="mangatica-panel-settings" role="tabpanel" aria-labelledby="mangatica-tab-settings" data-mangatica-tabpanel="settings">
 
 	<h2><?php esc_html_e( '文字合成の設定', 'mangatica-art-studio' ); ?></h2>
-	<p class="description"><?php esc_html_e( 'ページ合成時に、吹き出しとセリフの文字を画像へ描画します。同梱の Noto Sans JP（SIL OFL 1.1）を使用します。フォントを個別に指定した場合はそちらを優先します。', 'mangatica-art-studio' ); ?></p>
+	<p class="description"><?php esc_html_e( 'ページ合成時に、吹き出しとセリフの文字を画像へ描画します。同梱の やさしさアンチック（IPA Font License v1.0）を使用します。フォントを個別に指定した場合はそちらを優先します。', 'mangatica-art-studio' ); ?></p>
 	<table class="widefat striped mangatica-art-studio__table">
 		<tbody>
 			<tr>
@@ -103,6 +114,9 @@
 		<p class="description"><?php esc_html_e( 'オフにすると、画像には文字を描かず、セリフは投稿本文に残ります。', 'mangatica-art-studio' ); ?></p>
 		<?php submit_button( __( '設定を保存', 'mangatica-art-studio' ) ); ?>
 	</form>
+		</div>
+
+		<div class="mangatica-art-studio__panel" id="mangatica-panel-assets" role="tabpanel" aria-labelledby="mangatica-tab-assets" data-mangatica-tabpanel="assets">
 
 	<h2><?php esc_html_e( 'Character Sheet の編集', 'mangatica-art-studio' ); ?></h2>
 	<p class="description"><?php esc_html_e( '人物の表情・衣装・三面図・禁止事項を編集します。値は作画プロンプトに反映されます（複数項目は読点・カンマ・改行で区切ります）。', 'mangatica-art-studio' ); ?></p>
@@ -130,16 +144,26 @@
 								<input type="hidden" name="action" value="<?php echo $model['sheet_action']; ?>" />
 								<input type="hidden" name="_wpnonce" value="<?php echo $model['sheet_nonce']; ?>" />
 								<input type="hidden" name="mangatica_character_id" value="<?php echo esc_attr( (string) $sheet['id'] ); ?>" />
-								<label for="mangatica-sheet-expressions-<?php echo esc_attr( (string) $sheet['id'] ); ?>"><?php esc_html_e( '表情', 'mangatica-art-studio' ); ?></label>
-								<input type="text" id="mangatica-sheet-expressions-<?php echo esc_attr( (string) $sheet['id'] ); ?>" name="mangatica_sheet_expressions" class="regular-text" value="<?php echo $sheet['expressions']; ?>" />
-								<label for="mangatica-sheet-costumes-<?php echo esc_attr( (string) $sheet['id'] ); ?>"><?php esc_html_e( '衣装', 'mangatica-art-studio' ); ?></label>
-								<input type="text" id="mangatica-sheet-costumes-<?php echo esc_attr( (string) $sheet['id'] ); ?>" name="mangatica_sheet_costumes" class="regular-text" value="<?php echo $sheet['costumes']; ?>" />
-								<label for="mangatica-sheet-turnaround-<?php echo esc_attr( (string) $sheet['id'] ); ?>"><?php esc_html_e( '三面図・設定', 'mangatica-art-studio' ); ?></label>
-								<input type="text" id="mangatica-sheet-turnaround-<?php echo esc_attr( (string) $sheet['id'] ); ?>" name="mangatica_sheet_turnaround" class="regular-text" value="<?php echo $sheet['turnaround']; ?>" />
-								<label for="mangatica-sheet-forbidden-<?php echo esc_attr( (string) $sheet['id'] ); ?>"><?php esc_html_e( '禁止事項', 'mangatica-art-studio' ); ?></label>
-								<input type="text" id="mangatica-sheet-forbidden-<?php echo esc_attr( (string) $sheet['id'] ); ?>" name="mangatica_sheet_forbidden" class="regular-text" value="<?php echo $sheet['forbidden']; ?>" />
-								<label for="mangatica-sheet-notes-<?php echo esc_attr( (string) $sheet['id'] ); ?>"><?php esc_html_e( 'メモ', 'mangatica-art-studio' ); ?></label>
-								<textarea id="mangatica-sheet-notes-<?php echo esc_attr( (string) $sheet['id'] ); ?>" name="mangatica_sheet_notes" rows="2" class="large-text"><?php echo $sheet['notes']; ?></textarea>
+								<div class="mangatica-art-studio__sheet-field">
+									<label for="mangatica-sheet-expressions-<?php echo esc_attr( (string) $sheet['id'] ); ?>"><?php esc_html_e( '表情', 'mangatica-art-studio' ); ?></label>
+									<input type="text" id="mangatica-sheet-expressions-<?php echo esc_attr( (string) $sheet['id'] ); ?>" name="mangatica_sheet_expressions" class="regular-text" value="<?php echo $sheet['expressions']; ?>" />
+								</div>
+								<div class="mangatica-art-studio__sheet-field">
+									<label for="mangatica-sheet-costumes-<?php echo esc_attr( (string) $sheet['id'] ); ?>"><?php esc_html_e( '衣装', 'mangatica-art-studio' ); ?></label>
+									<input type="text" id="mangatica-sheet-costumes-<?php echo esc_attr( (string) $sheet['id'] ); ?>" name="mangatica_sheet_costumes" class="regular-text" value="<?php echo $sheet['costumes']; ?>" />
+								</div>
+								<div class="mangatica-art-studio__sheet-field">
+									<label for="mangatica-sheet-turnaround-<?php echo esc_attr( (string) $sheet['id'] ); ?>"><?php esc_html_e( '三面図・設定', 'mangatica-art-studio' ); ?></label>
+									<input type="text" id="mangatica-sheet-turnaround-<?php echo esc_attr( (string) $sheet['id'] ); ?>" name="mangatica_sheet_turnaround" class="regular-text" value="<?php echo $sheet['turnaround']; ?>" />
+								</div>
+								<div class="mangatica-art-studio__sheet-field">
+									<label for="mangatica-sheet-forbidden-<?php echo esc_attr( (string) $sheet['id'] ); ?>"><?php esc_html_e( '禁止事項', 'mangatica-art-studio' ); ?></label>
+									<input type="text" id="mangatica-sheet-forbidden-<?php echo esc_attr( (string) $sheet['id'] ); ?>" name="mangatica_sheet_forbidden" class="regular-text" value="<?php echo $sheet['forbidden']; ?>" />
+								</div>
+								<div class="mangatica-art-studio__sheet-field">
+									<label for="mangatica-sheet-notes-<?php echo esc_attr( (string) $sheet['id'] ); ?>"><?php esc_html_e( 'メモ', 'mangatica-art-studio' ); ?></label>
+									<textarea id="mangatica-sheet-notes-<?php echo esc_attr( (string) $sheet['id'] ); ?>" name="mangatica_sheet_notes" rows="2" class="large-text"><?php echo $sheet['notes']; ?></textarea>
+								</div>
 								<button type="submit" class="button button-secondary"><?php esc_html_e( '保存', 'mangatica-art-studio' ); ?></button>
 							</form>
 						</td>
@@ -217,6 +241,9 @@
 			</table>
 		<?php endforeach; ?>
 	<?php endif; ?>
+		</div>
+
+		<div class="mangatica-art-studio__panel" id="mangatica-panel-render" role="tabpanel" aria-labelledby="mangatica-tab-render" data-mangatica-tabpanel="render">
 
 	<h2><?php esc_html_e( '作画の実行', 'mangatica-art-studio' ); ?></h2>
 	<p class="description">
@@ -233,6 +260,20 @@
 	<?php elseif ( ! $model['has_episodes'] ) : ?>
 		<p><?php esc_html_e( '作画できるエピソードがありません。先に Core でネームを生成してください。', 'mangatica-art-studio' ); ?></p>
 	<?php else : ?>
+		<?php $paging = $model['episode_paging']; ?>
+		<nav class="mangatica-art-studio__paging" aria-label="<?php esc_attr_e( 'エピソード一覧のページ', 'mangatica-art-studio' ); ?>">
+			<?php if ( $paging['has_prev'] ) : ?>
+				<a class="button button-secondary" href="<?php echo $paging['prev_url']; ?>"><?php esc_html_e( '前へ', 'mangatica-art-studio' ); ?></a>
+			<?php else : ?>
+				<button type="button" class="button button-secondary" disabled="disabled"><?php esc_html_e( '前へ', 'mangatica-art-studio' ); ?></button>
+			<?php endif; ?>
+			<span class="mangatica-art-studio__paging-label"><?php echo $paging['range_label']; ?>（<?php echo $paging['page_label']; ?>）</span>
+			<?php if ( $paging['has_next'] ) : ?>
+				<a class="button button-secondary" href="<?php echo $paging['next_url']; ?>"><?php esc_html_e( '次へ', 'mangatica-art-studio' ); ?></a>
+			<?php else : ?>
+				<button type="button" class="button button-secondary" disabled="disabled"><?php esc_html_e( '次へ', 'mangatica-art-studio' ); ?></button>
+			<?php endif; ?>
+		</nav>
 		<table class="widefat striped mangatica-art-studio__table mangatica-art-studio__render">
 			<thead>
 				<tr>
@@ -273,7 +314,13 @@
 									<?php endforeach; ?>
 								</select>
 								<br />
-								<label for="mangatica-rows-<?php echo esc_attr( (string) $item['id'] ); ?>"><?php esc_html_e( '行ごとのコマ数（自由レイアウト時・例: 2,2）', 'mangatica-art-studio' ); ?></label>
+								<label for="mangatica-page-size-<?php echo esc_attr( (string) $item['id'] ); ?>"><?php esc_html_e( 'ページサイズ', 'mangatica-art-studio' ); ?></label>
+								<select id="mangatica-page-size-<?php echo esc_attr( (string) $item['id'] ); ?>" name="mangatica_page_size">
+									<?php foreach ( $model['page_size_options'] as $option ) : ?>
+										<option value="<?php echo $option['value']; ?>"><?php echo $option['label']; ?></option>
+									<?php endforeach; ?>
+								</select>
+								<label for="mangatica-rows-<?php echo esc_attr( (string) $item['id'] ); ?>"><?php esc_html_e( '行ごとのコマ数（自由レイアウト時・空欄ならコマ数に合わせて自動・例: 2,2）', 'mangatica-art-studio' ); ?></label>
 								<input type="text" id="mangatica-rows-<?php echo esc_attr( (string) $item['id'] ); ?>" name="mangatica_rows" class="small-text" value="" />
 								<label for="mangatica-panel-<?php echo esc_attr( (string) $item['id'] ); ?>"><?php esc_html_e( '対象コマ番号（コマ作画の部分再生成）', 'mangatica-art-studio' ); ?></label>
 								<input type="number" id="mangatica-panel-<?php echo esc_attr( (string) $item['id'] ); ?>" name="mangatica_panel_no" class="small-text" min="1" max="12" value="" />
@@ -295,9 +342,11 @@
 									<input type="hidden" name="mangatica_episode_id" value="<?php echo esc_attr( (string) $item['id'] ); ?>" />
 									<span class="mangatica-art-studio__export-label"><?php esc_html_e( '画像の出力:', 'mangatica-art-studio' ); ?></span>
 									<button type="submit" name="mangatica_page_no" value="0" class="button button-secondary"><?php esc_html_e( 'ZIP（全ページ）', 'mangatica-art-studio' ); ?></button>
-									<?php foreach ( $item['pages'] as $page ) : ?>
-										<button type="submit" name="mangatica_page_no" value="<?php echo esc_attr( $page['page_no'] ); ?>" class="button button-link"><?php echo esc_html( $page['label'] ); ?></button>
-									<?php endforeach; ?>
+									<span class="mangatica-art-studio__export-pages" data-mangatica-paging data-per-page="10" data-label-prev="<?php esc_attr_e( '前へ', 'mangatica-art-studio' ); ?>" data-label-next="<?php esc_attr_e( '次へ', 'mangatica-art-studio' ); ?>">
+										<?php foreach ( $item['pages'] as $page ) : ?>
+											<span class="mangatica-art-studio__export-page" data-mangatica-page-item><button type="submit" name="mangatica_page_no" value="<?php echo esc_attr( $page['page_no'] ); ?>" class="button button-link"><?php echo esc_html( $page['label'] ); ?></button></span>
+										<?php endforeach; ?>
+									</span>
 								</form>
 							<?php endif; ?>
 							<?php if ( $model['can_post'] && $item['has_pages'] ) : ?>
@@ -413,4 +462,6 @@
 			<?php submit_button( __( '既定のレイアウトに戻す（このエピソードの上書きを削除）', 'mangatica-art-studio' ), 'secondary' ); ?>
 		</form>
 	<?php endif; ?>
+		</div>
+	</div>
 </div>

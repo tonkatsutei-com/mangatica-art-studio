@@ -1,11 +1,15 @@
 <?php
 /**
- * 機能可否の窓口（ライセンス判定）。
+ * 機能可否の窓口（ライセンス判定・Art Studio 用ラッパー）。
+ *
+ * 実体は共通ライブラリ `shared/src/License`（Mangatica\Shared\License\Capabilities）。
  *
  * @package Mangatica\ArtStudio
  */
 
 namespace Mangatica\ArtStudio\License;
+
+use Mangatica\Shared\License\Capabilities as SharedCapabilities;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -32,7 +36,7 @@ final class Capabilities {
 	 * @return bool
 	 */
 	public static function isActive(): bool {
-		return Status::STATE_ACTIVE === self::state();
+		return SharedCapabilities::isActive( self::PRODUCT );
 	}
 
 	/**
@@ -41,15 +45,7 @@ final class Capabilities {
 	 * @return string Status::STATE_* のいずれか。
 	 */
 	public static function state(): string {
-		$stored    = Store::get( self::PRODUCT );
-		$licenseId = isset( $stored['license_id'] ) && is_string( $stored['license_id'] ) ? trim( $stored['license_id'] ) : '';
-		if ( '' === $licenseId ) {
-			return Status::STATE_NONE;
-		}
-		if ( Status::shouldRecheck( $stored ) ) {
-			$stored = self::verify( $licenseId, $stored );
-		}
-		return self::evaluateStored( $stored );
+		return SharedCapabilities::state( self::PRODUCT, 'MANGATICA_ART_STUDIO_VERIFY_URL', 'mangatica_art_studio_verify_url' );
 	}
 
 	/**
@@ -61,16 +57,7 @@ final class Capabilities {
 	 * @return array 更新後の保存データ。
 	 */
 	public static function setLicense( string $licenseId ): array {
-		$licenseId = trim( $licenseId );
-		$stored    = Store::get( self::PRODUCT );
-		if ( '' === $licenseId ) {
-			Store::clear( self::PRODUCT );
-			return array();
-		}
-		$stored['license_id']   = $licenseId;
-		$stored['attempted_at'] = 0;
-		Store::save( self::PRODUCT, $stored );
-		return self::refresh();
+		return SharedCapabilities::setLicense( self::PRODUCT, $licenseId, 'MANGATICA_ART_STUDIO_VERIFY_URL', 'mangatica_art_studio_verify_url' );
 	}
 
 	/**
@@ -79,12 +66,7 @@ final class Capabilities {
 	 * @return array 更新後の保存データ。
 	 */
 	public static function refresh(): array {
-		$stored    = Store::get( self::PRODUCT );
-		$licenseId = isset( $stored['license_id'] ) && is_string( $stored['license_id'] ) ? trim( $stored['license_id'] ) : '';
-		if ( '' === $licenseId ) {
-			return $stored;
-		}
-		return self::verify( $licenseId, $stored );
+		return SharedCapabilities::refresh( self::PRODUCT, 'MANGATICA_ART_STUDIO_VERIFY_URL', 'mangatica_art_studio_verify_url' );
 	}
 
 	/**
@@ -93,71 +75,6 @@ final class Capabilities {
 	 * @return array
 	 */
 	public static function summary(): array {
-		$stored    = Store::get( self::PRODUCT );
-		$licenseId = isset( $stored['license_id'] ) && is_string( $stored['license_id'] ) ? trim( $stored['license_id'] ) : '';
-		$state     = '' === $licenseId ? Status::STATE_NONE : self::state();
-		$stored    = Store::get( self::PRODUCT );
-		return array(
-			'has_license'  => '' !== $licenseId,
-			'license'      => Store::mask( $licenseId ),
-			'state'        => $state,
-			'product'      => isset( $stored['product'] ) ? (string) $stored['product'] : '',
-			'expires_at'   => isset( $stored['expires_at'] ) && is_string( $stored['expires_at'] ) ? $stored['expires_at'] : null,
-			'attempted_at' => isset( $stored['attempted_at'] ) ? (int) $stored['attempted_at'] : 0,
-			'verified_at'  => isset( $stored['verified_at'] ) ? (int) $stored['verified_at'] : 0,
-			'last_error'   => isset( $stored['last_error'] ) ? (string) $stored['last_error'] : '',
-			'product_slug' => self::PRODUCT,
-		);
-	}
-
-	/**
-	 * 検証 API を呼んで保存を更新する。
-	 *
-	 * @param string $licenseId ライセンスキー。
-	 * @param array  $stored    現在の保存データ。
-	 * @return array 更新後の保存データ。
-	 */
-	private static function verify( string $licenseId, array $stored ): array {
-		$response = Client::verify( $licenseId, function_exists( 'home_url' ) ? home_url( '/' ) : '' );
-		$now      = time();
-
-		$stored['license_id']   = $licenseId;
-		$stored['attempted_at'] = $now;
-
-		if ( is_wp_error( $response ) ) {
-			// 通信障害・サーバーエラー: 最後の検証情報（product / expires_at）を保持し、試行時刻だけ更新する。
-			$stored['last_error'] = (string) $response->get_error_code();
-			$stored['last_state'] = self::evaluateStored( $stored );
-			Store::save( self::PRODUCT, $stored );
-			return $stored;
-		}
-
-		$state = Status::evaluate( $response, self::PRODUCT, $now );
-
-		$stored['product']    = $response['product'];
-		$stored['expires_at'] = $response['expires_at'];
-		$stored['last_state'] = $state;
-		$stored['last_error'] = '';
-		if ( Status::STATE_ACTIVE === $state ) {
-			$stored['verified_at'] = $now;
-		}
-		Store::save( self::PRODUCT, $stored );
-		return $stored;
-	}
-
-	/**
-	 * 保存済みの product / expires_at を現在日で判定する。
-	 *
-	 * 判定を保存値に固定しない（既知の期限を猶予で延長しない）。
-	 *
-	 * @param array $stored 保存データ。
-	 * @return string 状態コード。
-	 */
-	private static function evaluateStored( array $stored ): string {
-		$result = array(
-			'product'    => isset( $stored['product'] ) && is_string( $stored['product'] ) ? $stored['product'] : '',
-			'expires_at' => isset( $stored['expires_at'] ) && is_string( $stored['expires_at'] ) ? $stored['expires_at'] : null,
-		);
-		return Status::evaluate( $result, self::PRODUCT );
+		return SharedCapabilities::summary( self::PRODUCT );
 	}
 }

@@ -4,7 +4,7 @@ Requires at least: 7.0
 Tested up to: 7.2
 Requires PHP: 8.3
 Requires Plugins: mangatica-core
-Stable tag: 0.13.6
+Stable tag: 0.17.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -51,11 +51,13 @@ For update checks, the plugin uses Plugin Update Checker with the public GitHub 
 
 = Bundled font =
 
-This plugin bundles the Noto Sans JP Regular font (`resources/fonts/NotoSansJP-Regular.ttf`) for speech-bubble lettering.
+This plugin bundles the Yasashisa Antique font (`resources/fonts/07YasashisaAntique.otf`) for speech-bubble lettering.
 
-* Font: Noto Sans JP Regular (static TrueType instance, weight 400). It is derived from the Noto Sans JP variable font from Google Fonts (<https://github.com/google/fonts/tree/main/ofl/notosansjp>) by instancing at weight 400 with fontTools. The font was otherwise not modified and the name is unchanged.
-* License: SIL Open Font License, Version 1.1. Copyright 2014-2021 Adobe (<http://www.adobe.com/>), with Reserved Font Name 'Source'. The license text is included in `resources/fonts/OFL.txt` (see also `resources/fonts/README.md`).
-* The font is not sold by itself. Keep the license text together with the font file when redistributing.
+* Font: 07 Yasashisa Antique, a Japanese manga dialogue font (antique style). The original file is bundled unmodified and its name is unchanged.
+* Source: Fontna <https://www.fontna.com/blog/yasashisaAntique.html> (`YasashisaAntiqueFont2.zip`, <https://www.fontna.com/font/YasashisaAntiqueFont2.zip>).
+* Copyright: (C) 2002-2013 M+ FONTS PROJECT, (c) Information-technology Promotion Agency, Japan (IPA) 2003-2013, (C) 2013 Fontna.com.
+* License: IPA Font License Agreement v1.0 (`resources/fonts/IPA_Font_License_Agreement_v1.0.txt`) and the M+ FONTS LICENSE (`resources/fonts/LICENSE_J.txt`, `resources/fonts/LICENSE_E.txt`). The font is a derived program of M+ FONTS and IPAex; see `resources/fonts/ReadMe_07YasashisaAntique.txt` and `resources/fonts/README.md`.
+* The font is not sold by itself. Keep the license texts and ReadMe together with the font file when redistributing.
 
 == Installation ==
 
@@ -83,6 +85,42 @@ The license is valid only when the returned product is `art-studio` and today's 
 Updates are shown on the standard WordPress Plugins screen through Plugin Update Checker (bundled under `lib/plugin-update-checker/`, v5.7). The plugin checks the public GitHub release repository (`tonkatsutei-com/mangatica-art-studio`, `main` branch) at most once every 12 hours and installs the GitHub-generated ZIP archive. The version is read from the plugin header (`Version:`) in the repository. Updates are offered regardless of the license state.
 
 == Changelog ==
+
+= 0.17.0 =
+* Changed: in the free layout, leaving "panels per row" empty now lays out the panels automatically as a 2-column grid based on the storyboard panel count (for example 8 panels -> 2x4 on one page, 4 -> 2x2, 5 -> 2,2,1). Setting rows explicitly is unchanged.
+* No changes to drawing data, license checks, or update delivery.
+
+= 0.16.0 =
+* Added: the Render tab now has a "Page size" selector with a predefined `tankobon` size (Manga tankobon, 1088x1536 - close to a manga magazine / tankobon page). Choosing `default` keeps the layout's default size. The selected `page_size` is passed to the job options and used by `PageLayout::dimensions`.
+* No changes to drawing data, license checks, or update delivery.
+
+= 0.15.0 =
+* Added: support for page-structured storyboards (`{ pages: [ { page_no, panels } ] }` from Core 0.18.0). Flat `panels` are read as a single page (unchanged). The panel renderer, page renderer, page composer, cover renderer, evaluation and visual editor now flatten pages and keep the storyboard page boundaries as the page plan (`PageLayout::planFromPages`). For page-structured storyboards, free/single layouts split each page into a 2-column grid, 4koma/vertical stack vertically.
+* No changes to drawing data, license checks, or update delivery.
+
+= 0.14.4 =
+* Changed: page image composition (`ImageCanvas`) now uses the shared graphics library (`shared/src/Graphics`), which Core also uses for panel composition. Behaviour is unchanged.
+* Changed: artwork prompts (panel, page, cover) now use the shared prompt blocks (`shared/src/Prompt`: art style, setting, originality rule, panel characters). Prompt wording is unchanged.
+* No changes to drawing data, license checks, or update delivery.
+
+= 0.14.3 =
+* Changed: lettering now uses the shared library (`shared/src/Lettering`): font resolution, vertical ellipsis normalization ("..." / middle-dot runs to "…"), bubble shapes by text length and emotion (rounded rectangle for longer lines, jagged burst for short shouts with "!"), and shape-aware tails. The bundled font files, license texts and ReadMe are delivered by the same shared library import.
+* Changed: the license client classes are now thin wrappers over the shared library (`shared/src/License`). Behaviour is unchanged.
+* No changes to drawing data, license checks, or update delivery.
+
+= 0.14.2 =
+* Changed: the bundled font for speech-bubble lettering is now Yasashisa Antique (`resources/fonts/07YasashisaAntique.otf`, IPA Font License v1.0 and M+ FONTS LICENSE) instead of Noto Sans JP. The license texts and ReadMe of the font are bundled with it; the font file is unmodified and its name is unchanged.
+* No changes to drawing data, the license checks, or update delivery.
+
+= 0.14.1 =
+* Fixed: the Character Sheet editor on the Mangatica Art Studio screen now shows one field per line (label and input aligned) instead of wrapping labels and inputs together.
+* No changes to drawing, the license, or stored data.
+
+= 0.14.0 =
+* Added: the Mangatica Art Studio screen is now organized into four tabs (License, Settings, Assets and Characters, Render). A tab can be selected with the `mangatica_tab` query argument; switching happens in the browser, and all sections stay visible when JavaScript is disabled.
+* Changed: the episode list in the Render tab now pages through all episodes of all works (10 per page with previous/next links) instead of only the latest 10 episodes, so older episodes can be reached again. Paging needs Mangatica-core 0.15.0 or later; with an older Core the list falls back to the latest episodes.
+* Changed: the per-page export buttons of each episode are paged in the browser (10 per page) so the buttons no longer grow with the number of pages. The ZIP (all pages) button stays available.
+* No changes to the drawing data, the license, or update delivery.
 
 = 0.13.6 =
 * Changed: the 4-panel layout now uses a newspaper-like panel aspect ratio. Each panel is a 3:2 wide rectangle on a 720x2048 page (3:8, was 800x1600). The 4-panel page size is now 720x2048 and the aspect ratio hint is 3:8.

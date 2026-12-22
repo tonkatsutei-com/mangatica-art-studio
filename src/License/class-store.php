@@ -1,11 +1,15 @@
 <?php
 /**
- * ライセンスの保存。
+ * ライセンスの保存（Art Studio 用ラッパー）。
+ *
+ * 実体は共通ライブラリ `shared/src/License`（Mangatica\Shared\License\Store）。
  *
  * @package Mangatica\ArtStudio
  */
 
 namespace Mangatica\ArtStudio\License;
+
+use Mangatica\Shared\License\Store as SharedStore;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -13,21 +17,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * ライセンスキーと検証結果を**ネットワーク単位**（`*_site_option`）で
- * **製品ごとに別キー**で保存する（PLAN §14「クライアント・サイト・更新」）。
- *
- * キー例: 製品 `art-studio` → オプション名 `mangatica_art_studio_license`。
+ * **製品ごとに別キー**で保存する（キー例: 製品 `art-studio` → `mangatica_art_studio_license`）。
  */
 final class Store {
 
-	/**
-	 * オプション名の接頭辞。
-	 */
-	public const OPTION_PREFIX = 'mangatica_';
-
-	/**
-	 * オプション名の接尾辞。
-	 */
-	public const OPTION_SUFFIX = '_license';
+	public const OPTION_PREFIX = SharedStore::OPTION_PREFIX;
+	public const OPTION_SUFFIX = SharedStore::OPTION_SUFFIX;
 
 	/**
 	 * 製品のオプション名を返す。
@@ -36,7 +31,7 @@ final class Store {
 	 * @return string
 	 */
 	public static function optionName( string $product ): string {
-		return self::OPTION_PREFIX . str_replace( '-', '_', $product ) . self::OPTION_SUFFIX;
+		return SharedStore::optionName( $product );
 	}
 
 	/**
@@ -46,8 +41,7 @@ final class Store {
 	 * @return array
 	 */
 	public static function get( string $product ): array {
-		$value = get_site_option( self::optionName( $product ), array() );
-		return is_array( $value ) ? $value : array();
+		return SharedStore::get( $product );
 	}
 
 	/**
@@ -58,7 +52,7 @@ final class Store {
 	 * @return bool
 	 */
 	public static function save( string $product, array $data ): bool {
-		return (bool) update_site_option( self::optionName( $product ), $data );
+		return SharedStore::save( $product, $data );
 	}
 
 	/**
@@ -68,7 +62,7 @@ final class Store {
 	 * @return bool
 	 */
 	public static function clear( string $product ): bool {
-		return (bool) delete_site_option( self::optionName( $product ) );
+		return SharedStore::clear( $product );
 	}
 
 	/**
@@ -78,14 +72,6 @@ final class Store {
 	 * @return string
 	 */
 	public static function mask( string $licenseId ): string {
-		$licenseId = trim( $licenseId );
-		$length    = strlen( $licenseId );
-		if ( '' === $licenseId ) {
-			return '';
-		}
-		if ( $length <= 8 ) {
-			return str_repeat( '*', $length );
-		}
-		return substr( $licenseId, 0, 4 ) . str_repeat( '*', max( 4, $length - 8 ) ) . substr( $licenseId, -4 );
+		return SharedStore::mask( $licenseId );
 	}
 }

@@ -1,12 +1,15 @@
 <?php
 /**
- * ページ合成の画像処理（GD）。
+ * ページ合成の画像処理（GD・Art Studio 用ラッパー）。
+ *
+ * 実体は共通ライブラリ `shared/src/Graphics`（Mangatica\Shared\Graphics\Canvas）。
  *
  * @package Mangatica\ArtStudio
  */
 
 namespace Mangatica\ArtStudio\Production;
 
+use Mangatica\Shared\Graphics\Canvas;
 use Mangatica\Storage\PrivateStorage;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -32,22 +35,10 @@ final class ImageCanvas {
 			return new \WP_Error( 'image_missing', '画像ファイルが見つかりません。' );
 		}
 		$bytes = @file_get_contents( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- 読めない場合は WP_Error にする。
-		if ( false === $bytes || '' === $bytes ) {
+		if ( false === $bytes ) {
 			return new \WP_Error( 'image_read_failed', '画像ファイルを読み込めませんでした。' );
 		}
-		$info = @getimagesizefromstring( $bytes ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- 不正画像は false で判定する。
-		if ( ! is_array( $info ) || empty( $info[0] ) || empty( $info[1] ) ) {
-			return new \WP_Error( 'invalid_image', '画像として読み込めません。' );
-		}
-		$image = @imagecreatefromstring( $bytes ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- 読み込めない場合は WP_Error にする。
-		if ( false === $image ) {
-			return new \WP_Error( 'invalid_image', '画像として読み込めません。' );
-		}
-		return array(
-			'image'  => $image,
-			'width'  => (int) $info[0],
-			'height' => (int) $info[1],
-		);
+		return Canvas::loadBytes( (string) $bytes );
 	}
 
 	/**
@@ -58,10 +49,7 @@ final class ImageCanvas {
 	 * @return \GdImage
 	 */
 	public static function newCanvas( int $width, int $height ) {
-		$canvas = imagecreatetruecolor( max( 1, $width ), max( 1, $height ) );
-		$white  = imagecolorallocate( $canvas, 255, 255, 255 );
-		imagefilledrectangle( $canvas, 0, 0, $width - 1, $height - 1, $white );
-		return $canvas;
+		return Canvas::newCanvas( $width, $height );
 	}
 
 	/**
@@ -73,20 +61,7 @@ final class ImageCanvas {
 	 * @return array{x:int,y:int,w:int,h:int}
 	 */
 	public static function pixelRect( array $cell, int $width, int $height ): array {
-		$x  = (int) round( (float) ( $cell['x'] ?? 0 ) * $width );
-		$y  = (int) round( (float) ( $cell['y'] ?? 0 ) * $height );
-		$w  = max( 1, (int) round( (float) ( $cell['w'] ?? 1 ) * $width ) );
-		$h  = max( 1, (int) round( (float) ( $cell['h'] ?? 1 ) * $height ) );
-		$x  = max( 0, min( $x, $width - 1 ) );
-		$y  = max( 0, min( $y, $height - 1 ) );
-		$w  = min( $w, $width - $x );
-		$h  = min( $h, $height - $y );
-		return array(
-			'x' => $x,
-			'y' => $y,
-			'w' => max( 1, $w ),
-			'h' => max( 1, $h ),
-		);
+		return Canvas::pixelRect( $cell, $width, $height );
 	}
 
 	/**
@@ -95,18 +70,10 @@ final class ImageCanvas {
 	 * @param array $page   ページ配置。
 	 * @param int   $width  ページ幅。
 	 * @param int   $height ページ高。
-	 * @return array<int, array{x:int,y:int,w:int,h:int}>
+	 * @return array<int,array{x:int,y:int,w:int,h:int}>
 	 */
 	public static function pixelRects( array $page, int $width, int $height ): array {
-		$rects = array();
-		$items = isset( $page['panels'] ) && is_array( $page['panels'] ) ? $page['panels'] : array();
-		foreach ( $items as $panel ) {
-			if ( ! is_array( $panel ) || ! isset( $panel['no'], $panel['cell'] ) ) {
-				continue;
-			}
-			$rects[ (int) $panel['no'] ] = self::pixelRect( (array) $panel['cell'], $width, $height );
-		}
-		return $rects;
+		return Canvas::pixelRects( $page, $width, $height );
 	}
 
 	/**
@@ -120,30 +87,7 @@ final class ImageCanvas {
 	 * @return void
 	 */
 	public static function drawCover( $canvas, $src, int $srcW, int $srcH, array $rect ): void {
-		$dw = max( 1, (int) $rect['w'] );
-		$dh = max( 1, (int) $rect['h'] );
-		$dx = (int) $rect['x'];
-		$dy = (int) $rect['y'];
-		if ( $srcW <= 0 || $srcH <= 0 ) {
-			return;
-		}
-		$scale = max( $dw / $srcW, $dh / $srcH );
-		$cropW = max( 1.0, $dw / $scale );
-		$cropH = max( 1.0, $dh / $scale );
-		$srcX  = max( 0.0, ( $srcW - $cropW ) / 2 );
-		$srcY  = max( 0.0, ( $srcH - $cropH ) / 2 );
-		imagecopyresampled(
-			$canvas,
-			$src,
-			$dx,
-			$dy,
-			(int) round( $srcX ),
-			(int) round( $srcY ),
-			$dw,
-			$dh,
-			(int) round( $cropW ),
-			(int) round( $cropH )
-		);
+		Canvas::drawCover( $canvas, $src, $srcW, $srcH, $rect );
 	}
 
 	/**
@@ -154,21 +98,7 @@ final class ImageCanvas {
 	 * @return void
 	 */
 	public static function drawBorder( $canvas, array $rect ): void {
-		$black = imagecolorallocate( $canvas, 0, 0, 0 );
-		if ( function_exists( 'imagesetthickness' ) ) {
-			imagesetthickness( $canvas, 2 );
-		}
-		imagerectangle(
-			$canvas,
-			(int) $rect['x'],
-			(int) $rect['y'],
-			(int) ( $rect['x'] + $rect['w'] - 1 ),
-			(int) ( $rect['y'] + $rect['h'] - 1 ),
-			$black
-		);
-		if ( function_exists( 'imagesetthickness' ) ) {
-			imagesetthickness( $canvas, 1 );
-		}
+		Canvas::drawBorder( $canvas, $rect, 2 );
 	}
 
 	/**
@@ -178,10 +108,7 @@ final class ImageCanvas {
 	 * @return string
 	 */
 	public static function pngBytes( $image ): string {
-		ob_start();
-		imagepng( $image, null, 6 );
-		$bytes = ob_get_clean();
-		return is_string( $bytes ) ? $bytes : '';
+		return Canvas::pngBytes( $image, 6 );
 	}
 
 	/**
@@ -191,8 +118,6 @@ final class ImageCanvas {
 	 * @return void
 	 */
 	public static function destroy( $image ): void {
-		if ( is_object( $image ) && function_exists( 'imagedestroy' ) ) {
-			@imagedestroy( $image ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- PHP 8 の GdImage は GC が解放する。
-		}
+		Canvas::destroy( $image );
 	}
 }

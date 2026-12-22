@@ -8,6 +8,9 @@
 namespace Mangatica\ArtStudio\Production;
 
 use Mangatica\ArtStudio\System\Settings;
+use Mangatica\Shared\Lettering\Font;
+use Mangatica\Shared\Lettering\Shapes;
+use Mangatica\Shared\Lettering\Text;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -21,7 +24,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * - 折り返しは禁則処理つき（行頭禁則・行末禁則に当たる位置では直前の文字を次の行・列へ送る追い出し）。
  *   縦書きは列、横書きは行で分割し、明示改行（`\n`）は新しい行・列にする。
  * - 吹き出しの位置・大きさは視覚的編集の上書き（`overrides['lettering'][panel_no]`・コマ基準の正規化座標）で変更できる。
- * - 描画には TrueType/OpenType フォントが必要。既定では同梱の Noto Sans JP Regular（SIL OFL 1.1）を使う。
+ * - 描画には TrueType/OpenType フォントが必要。既定では同梱の「やさしさアンチック」（`07YasashisaAntique.otf`・IPA Font License v1.0 / M+ FONTS LICENSE）を使う。
  *   フィルタ `mangatica_art_studio_font_path` で絶対パスを指定した場合はそちらを優先する（利用者のフォント許諾は利用者が確認する）。
  * - 設定で文字合成を無効にした場合は吹き出しを描かず `disabled` を返す。利用可能なフォントが無い場合は `font_missing` を返す
  *   （セリフは Core どおり投稿本文に残る）。
@@ -47,6 +50,11 @@ final class Lettering {
 	 * 1 コマあたりのセリフ最大長。
 	 */
 	public const MAX_TEXT_LENGTH = 200;
+
+	/**
+	 * フォント指定のフィルタ名。
+	 */
+	private const FONT_FILTER = 'mangatica_art_studio_font_path';
 
 	/**
 	 * 行頭禁則文字（行・列の先頭に置かない文字）。句読点・閉じ括弧・長音・小書き仮名など。
@@ -77,7 +85,7 @@ final class Lettering {
 		foreach ( $storyboardPanels as $panel ) {
 			++$index;
 			$raw      = is_array( $panel ) && isset( $panel['dialogue'] ) ? (string) $panel['dialogue'] : '';
-			$text     = trim( mb_substr( sanitize_textarea_field( $raw ), 0, self::MAX_TEXT_LENGTH ) );
+			$text     = Text::normalizeEllipsis( trim( mb_substr( sanitize_textarea_field( $raw ), 0, self::MAX_TEXT_LENGTH ) ) );
 			$position = self::bubblePosition( $panel );
 			$tail     = self::tailPosition( $panel );
 			$panels[ (string) $index ] = array(
@@ -146,21 +154,16 @@ final class Lettering {
 	 * @return string
 	 */
 	public static function fontPath(): string {
-		$path = self::validFontPath( trim( (string) apply_filters( 'mangatica_art_studio_font_path', '' ) ) );
-		if ( '' !== $path ) {
-			return $path;
-		}
-		return self::bundledFontPath();
+		return Font::resolve( self::baseDir(), self::FONT_FILTER );
 	}
 
 	/**
-	 * 同梱フォント（Noto Sans JP Regular・SIL OFL 1.1）の絶対パスを返す（無ければ空文字）。
+	 * 同梱フォント（やさしさアンチック・`07YasashisaAntique.otf`）の絶対パスを返す（無ければ空文字）。
 	 *
 	 * @return string
 	 */
 	public static function bundledFontPath(): string {
-		$base = defined( 'MANGATICA_ART_STUDIO_PLUGIN_DIR' ) ? MANGATICA_ART_STUDIO_PLUGIN_DIR : dirname( __DIR__, 2 ) . '/';
-		return self::validFontPath( $base . 'resources/fonts/NotoSansJP-Regular.ttf' );
+		return Font::bundled( self::baseDir() );
 	}
 
 	/**
@@ -169,11 +172,16 @@ final class Lettering {
 	 * @return string
 	 */
 	public static function fontSource(): string {
-		$custom = self::validFontPath( trim( (string) apply_filters( 'mangatica_art_studio_font_path', '' ) ) );
-		if ( '' !== $custom ) {
-			return 'custom';
-		}
-		return '' !== self::bundledFontPath() ? 'bundled' : 'none';
+		return Font::source( self::baseDir(), self::FONT_FILTER );
+	}
+
+	/**
+	 * プラグインのディレクトリ（末尾スラッシュ付き）を返す。
+	 *
+	 * @return string
+	 */
+	private static function baseDir(): string {
+		return defined( 'MANGATICA_ART_STUDIO_PLUGIN_DIR' ) ? MANGATICA_ART_STUDIO_PLUGIN_DIR : dirname( __DIR__, 2 ) . '/';
 	}
 
 	/**
@@ -183,14 +191,7 @@ final class Lettering {
 	 * @return string
 	 */
 	private static function validFontPath( string $path ): string {
-		if ( '' === $path || ! is_readable( $path ) ) {
-			return '';
-		}
-		$extension = strtolower( (string) pathinfo( $path, PATHINFO_EXTENSION ) );
-		if ( ! in_array( $extension, array( 'ttf', 'otf' ), true ) ) {
-			return '';
-		}
-		return $path;
+		return Font::valid( $path );
 	}
 
 	/**
@@ -341,21 +342,31 @@ final class Lettering {
 			if ( ! is_array( $entry ) ) {
 				continue;
 			}
-			$text = trim( (string) ( $entry['text'] ?? '' ) );
+			$text = Text::normalizeEllipsis( trim( (string) ( $entry['text'] ?? '' ) ) );
 			if ( '' === $text || ! isset( $bubbles[ $panelNo ] ) ) {
 				continue;
 			}
 			$bubble = $bubbles[ $panelNo ];
-			$cx     = (int) round( $bubble['x'] + ( $bubble['w'] / 2 ) );
-			$cy     = (int) round( $bubble['y'] + ( $bubble['h'] / 2 ) );
-			imagefilledellipse( $image, $cx, $cy, (int) $bubble['w'], (int) $bubble['h'], $white );
-			if ( function_exists( 'imagesetthickness' ) ) {
-				imagesetthickness( $image, 2 );
-			}
-			imageellipse( $image, $cx, $cy, (int) $bubble['w'], (int) $bubble['h'], $black );
-			if ( function_exists( 'imagesetthickness' ) ) {
-				imagesetthickness( $image, 1 );
-			}
+			$cx     = (float) round( $bubble['x'] + ( $bubble['w'] / 2 ) );
+			$cy     = (float) round( $bubble['y'] + ( $bubble['h'] / 2 ) );
+			// 吹き出しの形は文字量・感情で変える（短いセリフは楕円、長いセリフは角丸、短い叫びはギザギザ）。
+			// Art Studio の吹き出しは文字用の余白（各辺 18%）を含む矩形なので、ギザギザは枠内に収める。
+			$shape = Shapes::choose( $text );
+			Shapes::draw(
+				$image,
+				$shape,
+				$cx,
+				$cy,
+				(float) $bubble['w'] / 2,
+				(float) $bubble['h'] / 2,
+				2,
+				$white,
+				$black,
+				array(
+					'burst_scale' => 1.0,
+					'burst_inner' => 0.78,
+				)
+			);
 			// しっぽ（吹き出しの縁から話者の口元へ向かう三角）。tail_x / tail_y の指定があるときだけ描く。
 			$tail = isset( $entry['tail'] ) && is_array( $entry['tail'] ) ? $entry['tail'] : null;
 			if ( is_array( $tail ) && isset( $tail['x'], $tail['y'] ) && is_numeric( $tail['x'] ) && is_numeric( $tail['y'] ) ) {
@@ -366,7 +377,7 @@ final class Lettering {
 				$ph = max( 1.0, (float) ( $pr['h'] ?? 0 ) );
 				$tx = max( $px + 2.0, min( $px + $pw - 2.0, $px + max( 0.0, min( 1.0, (float) $tail['x'] ) ) * $pw ) );
 				$ty = max( $py + 2.0, min( $py + $ph - 2.0, $py + max( 0.0, min( 1.0, (float) $tail['y'] ) ) * $ph ) );
-				self::drawTail( $image, $bubble, $tx, $ty, $black, $white );
+				self::drawTail( $image, $bubble, $tx, $ty, $black, $white, $shape );
 			}
 			// 吹き出しは楕円のため、内側の領域は楕円に収まる矩形にする（各辺 18% ずつ内側へ取る）。
 			// 13% では矩形の四隅が楕円の外に出て、文字が吹き出しの外へはみ出す。
@@ -715,7 +726,7 @@ final class Lettering {
 	 * @param int      $background 背景色。
 	 * @return bool 描画できたか。
 	 */
-	private static function drawTail( $image, array $bubble, float $tipX, float $tipY, int $color, int $background ): bool {
+	private static function drawTail( $image, array $bubble, float $tipX, float $tipY, int $color, int $background, string $shape = 'ellipse' ): bool {
 		$cx = (float) $bubble['x'] + ( (float) $bubble['w'] / 2 );
 		$cy = (float) $bubble['y'] + ( (float) $bubble['h'] / 2 );
 		$rx = max( 1.0, (float) $bubble['w'] / 2 );
@@ -725,18 +736,18 @@ final class Lettering {
 		if ( 0.0 === $dx && 0.0 === $dy ) {
 			return false;
 		}
-		if ( ( ( $dx * $dx ) / ( $rx * $rx ) + ( $dy * $dy ) / ( $ry * $ry ) ) <= 1.0 ) {
-			return false; // 先端が楕円の内側なら描かない。
-		}
 		$theta = atan2( $dy, $dx );
 		// 先端は指定点へ向かう方向だけを使い、長さは吹き出しの大きさに応じて抑える
 		// （話者の顔まで届いて目や鼻を隠さないように）。
-		$cos   = cos( $theta );
-		$sin   = sin( $theta );
-		$edge  = 1.0 / sqrt( ( ( $cos * $cos ) / ( $rx * $rx ) ) + ( ( $sin * $sin ) / ( $ry * $ry ) ) ); // 縁までの距離。
-		$dist  = sqrt( ( $dx * $dx ) + ( $dy * $dy ) );
-		$maxL  = max( 8.0, min( (float) $bubble['w'], (float) $bubble['h'] ) * 0.225 );
-		$len   = min( $dist - $edge - 2.0, $maxL );
+		$cos  = cos( $theta );
+		$sin  = sin( $theta );
+		$edge = Shapes::edgeDistance( $shape, $rx, $ry, $theta, 1.0 ); // 縁までの距離（形ごとに変える）。
+		$dist = sqrt( ( $dx * $dx ) + ( $dy * $dy ) );
+		if ( $dist <= $edge ) {
+			return false; // 先端が吹き出しの内側なら描かない。
+		}
+		$maxL = max( 8.0, min( (float) $bubble['w'], (float) $bubble['h'] ) * 0.225 );
+		$len  = min( $dist - $edge - 2.0, $maxL );
 		if ( $len < 3.0 ) {
 			return false;
 		}
@@ -745,23 +756,26 @@ final class Lettering {
 		$half  = 0.16; // 付け根の半角（rad）。従来の半分。
 		$grow  = 1.04;
 		$steps = 6;
-		// 塗りは吹き出しの中心まで含める。こうすると吹き出しとの境界部分の楕円の線も消える。
+		// 塗りは吹き出しの中心まで含める。こうすると吹き出しとの境界部分の線も消える。
 		$points = array(
 			(int) round( $cx ),
 			(int) round( $cy ),
 		);
 		for ( $i = 0; $i <= $steps; $i++ ) {
 			$a        = $theta - $half + ( ( 2 * $half * $i ) / $steps );
-			$points[] = (int) round( $cx + ( $rx * $grow ) * cos( $a ) );
-			$points[] = (int) round( $cy + ( $ry * $grow ) * sin( $a ) );
+			$r        = Shapes::edgeDistance( $shape, $rx, $ry, $a, 1.0 ) * $grow;
+			$points[] = (int) round( $cx + ( $r * cos( $a ) ) );
+			$points[] = (int) round( $cy + ( $r * sin( $a ) ) );
 		}
 		$points[] = (int) round( $tipX );
 		$points[] = (int) round( $tipY );
 		imagefilledpolygon( $image, $points, $background );
-		$sx = (int) round( $cx + ( $rx * $grow ) * cos( $theta - $half ) );
-		$sy = (int) round( $cy + ( $ry * $grow ) * sin( $theta - $half ) );
-		$ex = (int) round( $cx + ( $rx * $grow ) * cos( $theta + $half ) );
-		$ey = (int) round( $cy + ( $ry * $grow ) * sin( $theta + $half ) );
+		$ra = Shapes::edgeDistance( $shape, $rx, $ry, $theta - $half, 1.0 ) * $grow;
+		$rb = Shapes::edgeDistance( $shape, $rx, $ry, $theta + $half, 1.0 ) * $grow;
+		$sx = (int) round( $cx + ( $ra * cos( $theta - $half ) ) );
+		$sy = (int) round( $cy + ( $ra * sin( $theta - $half ) ) );
+		$ex = (int) round( $cx + ( $rb * cos( $theta + $half ) ) );
+		$ey = (int) round( $cy + ( $rb * sin( $theta + $half ) ) );
 		if ( function_exists( 'imagesetthickness' ) ) {
 			imagesetthickness( $image, 2 );
 		}

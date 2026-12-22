@@ -42,6 +42,21 @@ final class AdminPage {
 	public const PAGE_SLUG = 'mangatica-art-studio';
 
 	/**
+	 * 作画の実行のエピソード一覧の 1 ページあたりの件数。
+	 */
+	public const EPISODES_PER_PAGE = 10;
+
+	/**
+	 * エピソード一覧のページ番号を表すクエリ引数（GET）。
+	 */
+	public const QUERY_EPISODES_PAGE = 'mangatica_episodes_page';
+
+	/**
+	 * 表示するタブを表すクエリ引数（GET）。
+	 */
+	public const QUERY_TAB = 'mangatica_tab';
+
+	/**
 	 * ライセンス保存の admin-post アクション。
 	 */
 	public const ACTION_SAVE = 'mangatica_art_studio_save_license';
@@ -293,7 +308,12 @@ final class AdminPage {
 		if ( ! in_array( $layout, array( 'auto', '4koma', 'vertical', 'single', 'free' ), true ) ) {
 			$layout = 'auto';
 		}
-		$options = array( 'layout' => $layout );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- check_admin_referer で検証済み。
+		$pageSize = isset( $_POST['mangatica_page_size'] ) ? sanitize_key( wp_unslash( (string) $_POST['mangatica_page_size'] ) ) : 'default';
+		if ( ! array_key_exists( $pageSize, PageLayout::pageSizes() ) ) {
+			$pageSize = 'default';
+		}
+		$options = array( 'layout' => $layout, 'page_size' => $pageSize );
 		if ( 'free' === $layout && '' !== trim( $rowsRaw ) ) {
 			$parts = preg_split( '/[^0-9]+/', $rowsRaw );
 			$rows  = array();
@@ -839,9 +859,14 @@ final class AdminPage {
 		$summary = Capabilities::summary();
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- 表示用の通知コードのみ。
 		$notice = isset( $_GET['mangatica_notice'] ) ? sanitize_key( wp_unslash( (string) $_GET['mangatica_notice'] ) ) : '';
-		$canRender      = current_user_can( self::CAP_RENDER );
-		$canEditLayout  = current_user_can( self::CAP_EDITOR );
-		$renderEpisodes = $canRender ? self::renderEpisodes( $canEditLayout ) : array();
+		$canRender     = current_user_can( self::CAP_RENDER );
+		$canEditLayout = current_user_can( self::CAP_EDITOR );
+		$episodeList   = $canRender ? self::episodeList( $canEditLayout ) : array(
+			'rows'   => array(),
+			'paging' => self::episodePaging( 1, 1, 0 ),
+		);
+		$renderEpisodes = $episodeList['rows'];
+		$episodePaging  = $episodeList['paging'];
 		$canSheet       = current_user_can( self::CAP_SHEET );
 		$sheetRows      = $canSheet ? self::sheetRows() : array();
 		$assetRows      = $canSheet ? self::assetLibraryRows() : array();
@@ -850,7 +875,8 @@ final class AdminPage {
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- 表示用のエピソード ID のみ。
 			$editEpisodeId = isset( $_GET['mangatica_edit_episode'] ) ? absint( wp_unslash( (string) $_GET['mangatica_edit_episode'] ) ) : 0;
 		}
-		$editor = ( $canEditLayout && $editEpisodeId > 0 ) ? self::editorModel( $editEpisodeId ) : null;
+		$editor    = ( $canEditLayout && $editEpisodeId > 0 ) ? self::editorModel( $editEpisodeId ) : null;
+		$activeTab = self::activeTab( $editEpisodeId );
 		return array(
 			'page_title'     => esc_html__( 'Art Studio ライセンス', 'mangatica-art-studio' ),
 			'page_desc'      => esc_html__( 'Art Studio の利用には、販売サイトで発行されたライセンスキーが必要です。ライセンスは契約の期限日まで有効です（猶予期間はありません）。', 'mangatica-art-studio' ),
@@ -874,6 +900,9 @@ final class AdminPage {
 			'can_render'     => $canRender,
 			'render_episodes' => $renderEpisodes,
 			'has_episodes'   => ! empty( $renderEpisodes ),
+			'episode_paging' => $episodePaging,
+			'tabs'           => self::tabOptions( $activeTab ),
+			'active_tab'     => esc_attr( $activeTab ),
 			'render_action'  => esc_attr( self::ACTION_RENDER ),
 			'render_nonce'   => esc_attr( wp_create_nonce( self::ACTION_RENDER ) ),
 			'evaluate_action' => esc_attr( self::ACTION_EVALUATE ),
@@ -896,7 +925,8 @@ final class AdminPage {
 			'asset_action'      => esc_attr( self::ACTION_ASSET_REUSE ),
 			'asset_nonce'       => esc_attr( wp_create_nonce( self::ACTION_ASSET_REUSE ) ),
 			'mode_options'   => self::modeOptions(),
-			'layout_options' => self::layoutOptions(),
+			'layout_options'    => self::layoutOptions(),
+			'page_size_options' => self::pageSizeOptions(),
 			'can_edit_layout'     => $canEditLayout,
 			'editor'              => $editor,
 			'has_editor'          => is_array( $editor ),
@@ -924,7 +954,7 @@ final class AdminPage {
 			return __( '個別指定のフォント（フィルタで指定）', 'mangatica-art-studio' );
 		}
 		if ( 'bundled' === $source ) {
-			return __( '同梱の Noto Sans JP（SIL OFL 1.1）', 'mangatica-art-studio' );
+			return __( '同梱の やさしさアンチック（IPA Font License v1.0）', 'mangatica-art-studio' );
 		}
 		return __( 'なし（文字合成できません）', 'mangatica-art-studio' );
 	}
@@ -1163,31 +1193,77 @@ final class AdminPage {
 	}
 
 	/**
-	 * 作画対象のエピソード一覧（最新 10 件）を表示用に整形する。
+	 * 作画対象のエピソード一覧（全作品横断のページング）を表示用に整形する。
 	 *
 	 * @param bool $withEditLink レイアウト編集へのリンクを含めるか。
-	 * @return array[] エスケープ済みの表示値。
+	 * @return array rows（表示行） / paging（ページング表示モデル）。
 	 */
-	private static function renderEpisodes( bool $withEditLink = false ): array {
-		$items = array();
-		foreach ( WorkRepository::listAll( 5 ) as $work ) {
-			foreach ( EpisodeRepository::listByWork( (int) $work['id'], 10 ) as $episode ) {
-				$items[] = array(
-					'episode'   => $episode,
-					'work_name' => (string) $work['name'],
-				);
+	private static function episodeList( bool $withEditLink = false ): array {
+		$perPage = self::EPISODES_PER_PAGE;
+		if ( ! class_exists( EpisodeRepository::class ) || ! method_exists( EpisodeRepository::class, 'listAll' ) || ! method_exists( EpisodeRepository::class, 'countAll' ) ) {
+			// Core が古く全件ページングの口が無い場合は、従来どおり最新のエピソードだけを表示する（ページングなし）。
+			$items = array();
+			foreach ( WorkRepository::listAll( 5 ) as $work ) {
+				foreach ( EpisodeRepository::listByWork( (int) $work['id'], 10 ) as $episode ) {
+					$items[] = array(
+						'episode'   => $episode,
+						'work_name' => (string) $work['name'],
+					);
+				}
 			}
+			usort(
+				$items,
+				static function ( array $a, array $b ): int {
+					return (int) ( $b['episode']['id'] ?? 0 ) <=> (int) ( $a['episode']['id'] ?? 0 );
+				}
+			);
+			$rows = array();
+			foreach ( array_slice( $items, 0, $perPage ) as $item ) {
+				$rows[] = self::renderEpisodeRow( $item['episode'], (string) $item['work_name'], $withEditLink );
+			}
+			return array(
+				'rows'   => $rows,
+				'paging' => self::episodePaging( 1, 1, count( $rows ) ),
+			);
 		}
-		usort(
-			$items,
-			static function ( array $a, array $b ): int {
-				return (int) ( $b['episode']['id'] ?? 0 ) <=> (int) ( $a['episode']['id'] ?? 0 );
+		$total      = EpisodeRepository::countAll();
+		$totalPages = max( 1, (int) ceil( $total / $perPage ) );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- 表示用のページ番号のみ。
+		$requested = isset( $_GET[ self::QUERY_EPISODES_PAGE ] ) ? absint( wp_unslash( (string) $_GET[ self::QUERY_EPISODES_PAGE ] ) ) : 1;
+		$page      = max( 1, min( $totalPages, $requested ) );
+		$items     = array();
+		$workNames = array();
+		foreach ( EpisodeRepository::listAll( $perPage, ( $page - 1 ) * $perPage ) as $episode ) {
+			$workId = (int) ( $episode['work_id'] ?? 0 );
+			if ( ! isset( $workNames[ $workId ] ) ) {
+				$work                 = $workId > 0 ? WorkRepository::get( $workId ) : null;
+				$workNames[ $workId ] = (string) ( $work['name'] ?? '' );
 			}
-		);
+			$items[] = array(
+				'episode'   => $episode,
+				'work_name' => $workNames[ $workId ],
+			);
+		}
 		$rows = array();
-		foreach ( array_slice( $items, 0, 10 ) as $item ) {
-			$episode   = $item['episode'];
-			$episodeId = (int) ( $episode['id'] ?? 0 );
+		foreach ( $items as $item ) {
+			$rows[] = self::renderEpisodeRow( $item['episode'], (string) $item['work_name'], $withEditLink );
+		}
+		return array(
+			'rows'   => $rows,
+			'paging' => self::episodePaging( $page, $totalPages, $total ),
+		);
+	}
+
+	/**
+	 * エピソード 1 件分の表示行を組み立てる（値はここでエスケープする）。
+	 *
+	 * @param array  $episode      エピソード行。
+	 * @param string $workName     作品名。
+	 * @param bool   $withEditLink レイアウト編集へのリンクを含めるか。
+	 * @return array エスケープ済みの表示値。
+	 */
+	private static function renderEpisodeRow( array $episode, string $workName, bool $withEditLink = false ): array {
+		$episodeId = (int) ( $episode['id'] ?? 0 );
 			$story     = EpisodeRepository::decodeField( $episode, 'storyboard' );
 			$panelTotal = isset( $story['panels'] ) && is_array( $story['panels'] ) ? count( $story['panels'] ) : 0;
 			$art       = RenderState::get( $episodeId );
@@ -1232,6 +1308,7 @@ final class AdminPage {
 					array(
 						'page'                    => self::PAGE_SLUG,
 						'mangatica_edit_episode' => $episodeId,
+						self::QUERY_TAB           => 'render',
 					),
 					admin_url( 'admin.php' )
 				) . '#mangatica-layout-editor';
@@ -1240,29 +1317,130 @@ final class AdminPage {
 			$post     = $postId > 0 ? get_post( $postId ) : null;
 			$hasPost  = $post && 'post' === (string) $post->post_type && 'trash' !== (string) $post->post_status;
 			$postEdit = $hasPost ? (string) get_edit_post_link( $postId ) : '';
-			$rows[]   = array(
-				'id'        => $episodeId,
-				'title'     => esc_html( $item['work_name'] . ' / ' . $episodeTitle ),
-				'status'    => esc_html( (string) ( $episode['production_status'] ?? '' ) ),
-				'summary'   => esc_html( $summary ),
-				'evaluation_label' => esc_html(
-					self::evaluationLabel(
-						isset( $art['evaluation'] ) && is_array( $art['evaluation'] ) ? $art['evaluation'] : array(),
-						Evaluation::isCurrent( $art )
-					)
+		return array(
+			'id'        => $episodeId,
+			'title'     => esc_html( $workName . ' / ' . $episodeTitle ),
+			'status'    => esc_html( (string) ( $episode['production_status'] ?? '' ) ),
+			'summary'   => esc_html( $summary ),
+			'evaluation_label' => esc_html(
+				self::evaluationLabel(
+					isset( $art['evaluation'] ) && is_array( $art['evaluation'] ) ? $art['evaluation'] : array(),
+					Evaluation::isCurrent( $art )
+				)
+			),
+			'pages'         => $exportPages,
+			'has_pages'     => ! empty( $exportPages ),
+			'panel_numbers' => $panelNumbers,
+			'can_edit'      => $withEditLink,
+			'edit_url'      => esc_url( $editUrl ),
+			'has_post'          => (bool) $hasPost,
+			'post_edit_url'     => esc_url( $postEdit ),
+			'post_state_label'  => esc_html( $hasPost ? self::postStatusLabel( (string) $post->post_status ) : '' ),
+			'post_button_label' => $hasPost ? esc_html__( '投稿を更新', 'mangatica-art-studio' ) : esc_html__( '投稿を作成', 'mangatica-art-studio' ),
+		);
+	}
+
+	/**
+	 * エピソード一覧のページング表示モデルを組み立てる（値はここでエスケープする）。
+	 *
+	 * @param int $page       現在ページ（1 以上）。
+	 * @param int $totalPages 総ページ数（1 以上）。
+	 * @param int $total      総件数。
+	 * @return array
+	 */
+	private static function episodePaging( int $page, int $totalPages, int $total ): array {
+		$page    = max( 1, min( $totalPages, $page ) );
+		$perPage = self::EPISODES_PER_PAGE;
+		$from    = $total > 0 ? ( ( $page - 1 ) * $perPage ) + 1 : 0;
+		$to      = min( $total, $page * $perPage );
+		$prevUrl = '';
+		$nextUrl = '';
+		if ( $page > 1 ) {
+			$prevUrl = add_query_arg(
+				array(
+					'page'                    => self::PAGE_SLUG,
+					self::QUERY_TAB           => 'render',
+					self::QUERY_EPISODES_PAGE => $page - 1,
 				),
-				'pages'         => $exportPages,
-				'has_pages'     => ! empty( $exportPages ),
-				'panel_numbers' => $panelNumbers,
-				'can_edit'      => $withEditLink,
-				'edit_url'      => esc_url( $editUrl ),
-				'has_post'          => (bool) $hasPost,
-				'post_edit_url'     => esc_url( $postEdit ),
-				'post_state_label'  => esc_html( $hasPost ? self::postStatusLabel( (string) $post->post_status ) : '' ),
-				'post_button_label' => $hasPost ? esc_html__( '投稿を更新', 'mangatica-art-studio' ) : esc_html__( '投稿を作成', 'mangatica-art-studio' ),
+				admin_url( 'admin.php' )
 			);
 		}
-		return $rows;
+		if ( $page < $totalPages ) {
+			$nextUrl = add_query_arg(
+				array(
+					'page'                    => self::PAGE_SLUG,
+					self::QUERY_TAB           => 'render',
+					self::QUERY_EPISODES_PAGE => $page + 1,
+				),
+				admin_url( 'admin.php' )
+			);
+		}
+		return array(
+			'page'        => $page,
+			'per_page'    => $perPage,
+			'total'       => $total,
+			'total_pages' => $totalPages,
+			'has_prev'    => $page > 1,
+			'has_next'    => $page < $totalPages,
+			'prev_url'    => esc_url( $prevUrl ),
+			'next_url'    => esc_url( $nextUrl ),
+			'range_label' => esc_html(
+				sprintf(
+					/* translators: 1: first item number, 2: last item number, 3: total items. */
+					__( '全 %3$d 件中 %1$d〜%2$d 件', 'mangatica-art-studio' ),
+					(int) $from,
+					(int) $to,
+					(int) $total
+				)
+			),
+			'page_label'  => esc_html(
+				sprintf(
+					/* translators: 1: current page, 2: total pages. */
+					__( '%1$d / %2$d ページ', 'mangatica-art-studio' ),
+					(int) $page,
+					(int) $totalPages
+				)
+			),
+		);
+	}
+
+	/**
+	 * タブの選択肢（エスケープ済み）。現在のタブに active を付ける。
+	 *
+	 * @param string $activeTab 現在のタブのキー。
+	 * @return array[]
+	 */
+	private static function tabOptions( string $activeTab ): array {
+		$tabs = array(
+			'license'  => __( 'ライセンス', 'mangatica-art-studio' ),
+			'settings' => __( '設定', 'mangatica-art-studio' ),
+			'assets'   => __( '素材・人物', 'mangatica-art-studio' ),
+			'render'   => __( '作画', 'mangatica-art-studio' ),
+		);
+		$out  = array();
+		foreach ( $tabs as $key => $label ) {
+			$out[] = array(
+				'key'    => (string) $key,
+				'label'  => esc_html( $label ),
+				'active' => (string) $key === $activeTab,
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * 初期表示するタブのキーを決める（GET のタブ指定、またはレイアウト編集対象から）。
+	 *
+	 * @param int $editEpisodeId レイアウト編集対象のエピソード ID（0 なら未指定）。
+	 * @return string
+	 */
+	private static function activeTab( int $editEpisodeId ): string {
+		if ( $editEpisodeId > 0 ) {
+			return 'render';
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- 表示するタブの指定のみ。
+		$requested = isset( $_GET[ self::QUERY_TAB ] ) ? sanitize_key( wp_unslash( (string) $_GET[ self::QUERY_TAB ] ) ) : '';
+		return in_array( $requested, array( 'license', 'settings', 'assets', 'render' ), true ) ? $requested : 'license';
 	}
 
 	/**
@@ -1323,6 +1501,26 @@ final class AdminPage {
 				'label' => esc_html__( '自由レイアウト（行ごとのコマ数を指定）', 'mangatica-art-studio' ),
 			),
 		);
+	}
+
+	/**
+	 * 規定ページサイズの選択肢（エスケープ済み）。
+	 *
+	 * @return array[]
+	 */
+	private static function pageSizeOptions(): array {
+		$labels = array(
+			'default'  => __( 'レイアウト既定', 'mangatica-art-studio' ),
+			'tankobon' => __( 'マンガ単行本（1088×1536）', 'mangatica-art-studio' ),
+		);
+		$options = array();
+		foreach ( PageLayout::pageSizes() as $value => $size ) {
+			$options[] = array(
+				'value' => $value,
+				'label' => esc_html( $labels[ $value ] ?? $value ),
+			);
+		}
+		return $options;
 	}
 
 	/**

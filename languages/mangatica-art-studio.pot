@@ -1,11 +1,19 @@
 # Copyright (C) Mangatica
 msgid ""
 msgstr ""
-"Project-Id-Version: Mangatica Art Studio 0.13.6\n"
+"Project-Id-Version: Mangatica Art Studio 0.17.0\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Domain: mangatica-art-studio\n"
+
+#. translators: 1: current page, 2: total pages.
+msgid "%1$d / %2$d ページ"
+msgstr ""
+
+#. translators: %d: page number
+msgid "%d 頁"
+msgstr ""
 
 msgid "1コマ"
 msgstr ""
@@ -67,6 +75,9 @@ msgid "AI 品質評価を実行"
 msgstr ""
 
 msgid "AI 未接続"
+msgstr ""
+
+msgid "Art Studio のセクション"
 msgstr ""
 
 msgid "Art Studio のライセンスが有効ではありません。ライセンスを確認してください。"
@@ -135,6 +146,9 @@ msgstr ""
 msgid "エピソードのネーム（コマ構成・セリフ）から Art Studio で作画します。AI と予算を使用し、ジョブはキューに登録されて Cron で実行されます（ページ合成と文字合成は AI を使いません）。"
 msgstr ""
 
+msgid "エピソード一覧のページ"
+msgstr ""
+
 msgid "オフにすると、画像には文字を描かず、セリフは投稿本文に残ります。"
 msgstr ""
 
@@ -190,6 +204,9 @@ msgstr ""
 msgid "ページ %1$d（%2$d×%3$d）"
 msgstr ""
 
+msgid "ページサイズ"
+msgstr ""
+
 msgid "ページ作画"
 msgstr ""
 
@@ -199,7 +216,7 @@ msgstr ""
 msgid "ページ合成のみ（再合成）"
 msgstr ""
 
-msgid "ページ合成時に、吹き出しとセリフの文字を画像へ描画します。同梱の Noto Sans JP（SIL OFL 1.1）を使用します。フォントを個別に指定した場合はそちらを優先します。"
+msgid "ページ合成時に、吹き出しとセリフの文字を画像へ描画します。同梱の やさしさアンチック（IPA Font License v1.0）を使用します。フォントを個別に指定した場合はそちらを優先します。"
 msgstr ""
 
 msgid "ページ未合成"
@@ -211,10 +228,16 @@ msgstr ""
 msgid "ページ番号が不正です。"
 msgstr ""
 
+msgid "マンガ単行本（1088×1536）"
+msgstr ""
+
 msgid "メモ"
 msgstr ""
 
 msgid "モード"
+msgstr ""
+
+msgid "ライセンス"
 msgstr ""
 
 msgid "ライセンスの状態"
@@ -256,6 +279,9 @@ msgstr ""
 msgid "レイアウトを編集する権限がありません（edit_mangatica_episodes）。"
 msgstr ""
 
+msgid "レイアウト既定"
+msgstr ""
+
 msgid "三面図・設定"
 msgstr ""
 
@@ -290,6 +316,9 @@ msgid "作品の素材（基準画像・コマ作画・ページ・表紙）を�
 msgstr ""
 
 msgid "作成日時（UTC）"
+msgstr ""
+
+msgid "作画"
 msgstr ""
 
 msgid "作画できるエピソードがありません。先に Core でネームを生成してください。"
@@ -334,6 +363,10 @@ msgstr ""
 msgid "個別指定のフォント（フィルタで指定）"
 msgstr ""
 
+#. translators: 1: first item number, 2: last item number, 3: total items.
+msgid "全 %3$d 件中 %1$d〜%2$d 件"
+msgstr ""
+
 msgid "公開"
 msgstr ""
 
@@ -355,13 +388,16 @@ msgstr ""
 msgid "制作は停止中です。自動運営画面で再開してから実行してください。"
 msgstr ""
 
+msgid "前へ"
+msgstr ""
+
 msgid "合成済みのページは、画像の出力（ZIP／個別）と標準投稿（下書き既定・公開は明示時のみ）に使えます。投稿は Core の自動投稿とは別に Art Studio の投稿として作成されます。"
 msgstr ""
 
 msgid "合成済みページから投稿を作成しました（下書き）。"
 msgstr ""
 
-msgid "同梱の Noto Sans JP（SIL OFL 1.1）"
+msgid "同梱の やさしさアンチック（IPA Font License v1.0）"
 msgstr ""
 
 msgid "名前"
@@ -463,6 +499,9 @@ msgstr ""
 msgid "未設定"
 msgstr ""
 
+msgid "次へ"
+msgstr ""
+
 msgid "状態"
 msgstr ""
 
@@ -503,6 +542,9 @@ msgstr ""
 msgid "素材を基準画像として再利用できませんでした。"
 msgstr ""
 
+msgid "素材・人物"
+msgstr ""
+
 msgid "編集できる人物がありません。先に Core で人物を登録してください。"
 msgstr ""
 
@@ -515,7 +557,7 @@ msgstr ""
 msgid "自由レイアウト（行ごとのコマ数を指定）"
 msgstr ""
 
-msgid "行ごとのコマ数（自由レイアウト時・例: 2,2）"
+msgid "行ごとのコマ数（自由レイアウト時・空欄ならコマ数に合わせて自動・例: 2,2）"
 msgstr ""
 
 msgid "衣装"
@@ -534,6 +576,9 @@ msgid "製品"
 msgstr ""
 
 msgid "製品不一致（Art Studio 用のライセンスではありません）"
+msgstr ""
+
+msgid "設定"
 msgstr ""
 
 msgid "設定を保存"

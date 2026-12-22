@@ -65,7 +65,7 @@ final class PageRenderer {
 			return TaskResult::failure( self::TASK_ID, 'work_not_found', '作品が見つかりません。', array( 'retryable' => false ) );
 		}
 		$storyboard = EpisodeRepository::decodeField( $episode, 'storyboard' );
-		$rawPanels  = isset( $storyboard['panels'] ) && is_array( $storyboard['panels'] ) ? $storyboard['panels'] : array();
+		$rawPanels  = RenderOptions::storyboardPanels( $storyboard );
 		if ( empty( $rawPanels ) ) {
 			return self::deny( $episodeId, 'storyboard_missing', 'ネームがありません。先にネームを生成してください。' );
 		}
@@ -76,7 +76,7 @@ final class PageRenderer {
 		$targetsOpt    = RenderOptions::targetOptions( $source );
 		$mode          = isset( $source['mode'] ) && 'hybrid' === strtolower( (string) $source['mode'] ) ? 'hybrid' : 'page';
 
-		$plan = PageLayout::plan( count( $panels ), $layoutOptions );
+		$plan = RenderOptions::plan( $storyboard, $layoutOptions );
 		if ( is_wp_error( $plan ) ) {
 			return self::deny( $episodeId, $plan->get_error_code(), $plan->get_error_message() );
 		}

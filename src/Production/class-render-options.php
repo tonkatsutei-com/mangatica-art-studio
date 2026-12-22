@@ -7,6 +7,8 @@
 
 namespace Mangatica\ArtStudio\Production;
 
+use Mangatica\ArtStudio\Layout\PageLayout;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -19,7 +21,7 @@ final class RenderOptions {
 	/**
 	 * レイアウト計算へ渡すキー。
 	 */
-	private const LAYOUT_KEYS = array( 'layout', 'reading', 'rows', 'panels_per_page', 'format', 'width', 'height', 'panel_width', 'panel_height' );
+	private const LAYOUT_KEYS = array( 'layout', 'reading', 'rows', 'panels_per_page', 'format', 'width', 'height', 'panel_width', 'panel_height', 'page_size' );
 
 	/**
 	 * 作画・合成の対象指定キー。
@@ -133,5 +135,84 @@ final class RenderOptions {
 			}
 		}
 		return array_values( $list );
+	}
+
+	/**
+	 * ネームが頁構造（`pages`）を持つか。
+	 *
+	 * @param array $storyboard ネーム。
+	 * @return bool
+	 */
+	public static function isPaged( array $storyboard ): bool {
+		return isset( $storyboard['pages'] ) && is_array( $storyboard['pages'] ) && ! empty( $storyboard['pages'] );
+	}
+
+	/**
+	 * ネームの頁配列（`[ { page_no, panels } ]`）を返す（`pages` が無ければ `panels` を 1 頁として扱う）。
+	 *
+	 * @param array $storyboard ネーム。
+	 * @return array[]
+	 */
+	public static function storyboardPages( array $storyboard ): array {
+		if ( self::isPaged( $storyboard ) ) {
+			$pages = array();
+			$index = 0;
+			foreach ( $storyboard['pages'] as $page ) {
+				++$index;
+				$pages[] = array(
+					'page_no' => ( is_array( $page ) && isset( $page['page_no'] ) ) ? max( 1, (int) $page['page_no'] ) : $index,
+					'panels'  => ( is_array( $page ) && isset( $page['panels'] ) && is_array( $page['panels'] ) ) ? array_values( $page['panels'] ) : array(),
+				);
+			}
+			return $pages;
+		}
+		if ( isset( $storyboard['panels'] ) && is_array( $storyboard['panels'] ) ) {
+			return array(
+				array(
+					'page_no' => 1,
+					'panels'  => array_values( $storyboard['panels'] ),
+				),
+			);
+		}
+		return array();
+	}
+
+	/**
+	 * ネームのコマを全頁から平坦化して返す。
+	 *
+	 * @param array $storyboard ネーム。
+	 * @return array
+	 */
+	public static function storyboardPanels( array $storyboard ): array {
+		$flat = array();
+		foreach ( self::storyboardPages( $storyboard ) as $page ) {
+			foreach ( $page['panels'] as $panel ) {
+				$flat[] = $panel;
+			}
+		}
+		return $flat;
+	}
+
+	/**
+	 * ネームから作画計画を返す（頁構造なら頁境界を保ち、フラットなら従来どおり）。
+	 *
+	 * @param array $storyboard    ネーム。
+	 * @param array $layoutOptions レイアウト指定。
+	 * @return array|\WP_Error
+	 */
+	public static function plan( array $storyboard, array $layoutOptions ) {
+		$pages  = self::storyboardPages( $storyboard );
+		$counts = array();
+		foreach ( $pages as $page ) {
+			$counts[] = count( $page['panels'] );
+		}
+		if ( count( $counts ) > 1 ) {
+			return PageLayout::planFromPages( $counts, $layoutOptions );
+		}
+		$total = (int) array_sum( $counts );
+		if ( $total < 1 ) {
+			return new \WP_Error( 'invalid_panel_count', 'コマ数は 1〜12 の範囲で指定してください。' );
+		}
+		return PageLayout::plan( $total, $layoutOptions );
 	}
 }

@@ -64,7 +64,7 @@ final class PanelRenderer {
 		}
 
 		$storyboard = EpisodeRepository::decodeField( $episode, 'storyboard' );
-		$rawPanels  = isset( $storyboard['panels'] ) && is_array( $storyboard['panels'] ) ? $storyboard['panels'] : array();
+		$rawPanels  = RenderOptions::storyboardPanels( $storyboard );
 		if ( empty( $rawPanels ) ) {
 			return self::deny( $episodeId, 'storyboard_missing', 'ネームがありません。先にネームを生成してください。' );
 		}
@@ -75,7 +75,7 @@ final class PanelRenderer {
 		$layoutOptions = RenderOptions::layoutOptions( $source );
 		$targetsOpt    = RenderOptions::targetOptions( $source );
 
-		$plan = PageLayout::plan( $panelTotal, $layoutOptions );
+		$plan = RenderOptions::plan( $storyboard, $layoutOptions );
 		if ( is_wp_error( $plan ) ) {
 			return self::deny( $episodeId, $plan->get_error_code(), $plan->get_error_message() );
 		}

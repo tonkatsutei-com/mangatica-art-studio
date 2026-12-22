@@ -455,7 +455,7 @@ final class Evaluation {
 	 */
 	private static function context( array $episode, array $work, array $state ): array {
 		$storyboard = EpisodeRepository::decodeField( $episode, 'storyboard' );
-		$rawPanels  = isset( $storyboard['panels'] ) && is_array( $storyboard['panels'] ) ? $storyboard['panels'] : array();
+		$rawPanels  = RenderOptions::storyboardPanels( $storyboard );
 		$panels     = RenderOptions::normalizePanels( $rawPanels );
 		$snapshot   = EpisodeRepository::decodeField( $episode, 'settings_snapshot' );
 		$storyBible = isset( $snapshot['story_bible'] ) && is_array( $snapshot['story_bible'] ) ? $snapshot['story_bible'] : EpisodeRepository::decodeField( $work, 'story_bible' );

@@ -172,11 +172,131 @@
 		} );
 	}
 
+	/**
+	 * タブ切り替えを初期化する（[data-mangatica-tab] / [data-mangatica-tabpanel]）。
+	 *
+	 * JS 無効時は全パネルを表示したままにする（サーバーは hidden を付けない）。
+	 */
+	function initTabs() {
+		var tabs = document.querySelectorAll( '[data-mangatica-tab]' );
+		var panels = document.querySelectorAll( '[data-mangatica-tabpanel]' );
+		if ( ! tabs.length || ! panels.length ) {
+			return;
+		}
+
+		function activate( key ) {
+			Array.prototype.forEach.call( tabs, function ( tab ) {
+				var isActive = tab.getAttribute( 'data-mangatica-tab' ) === key;
+				tab.setAttribute( 'aria-selected', isActive ? 'true' : 'false' );
+				if ( isActive ) {
+					tab.classList.add( 'is-active' );
+				} else {
+					tab.classList.remove( 'is-active' );
+				}
+			} );
+			Array.prototype.forEach.call( panels, function ( panel ) {
+				if ( panel.getAttribute( 'data-mangatica-tabpanel' ) === key ) {
+					panel.removeAttribute( 'hidden' );
+				} else {
+					panel.setAttribute( 'hidden', 'hidden' );
+				}
+			} );
+		}
+
+		Array.prototype.forEach.call( tabs, function ( tab ) {
+			tab.addEventListener( 'click', function ( event ) {
+				var key = tab.getAttribute( 'data-mangatica-tab' );
+				if ( ! key ) {
+					return;
+				}
+				event.preventDefault();
+				activate( key );
+			} );
+		} );
+
+		var initial = null;
+		Array.prototype.forEach.call( tabs, function ( tab ) {
+			if ( null === initial && tab.getAttribute( 'aria-selected' ) === 'true' ) {
+				initial = tab.getAttribute( 'data-mangatica-tab' );
+			}
+		} );
+		if ( initial ) {
+			activate( initial );
+		}
+	}
+
+	/**
+	 * ページ別ボタンのページングを初期化する（[data-mangatica-paging]）。
+	 *
+	 * 子要素の [data-mangatica-page-item] を data-per-page 件ずつ表示する。
+	 * 件数が上限以下ならページングを付けない。
+	 */
+	function initPaging() {
+		var pagers = document.querySelectorAll( '[data-mangatica-paging]' );
+		Array.prototype.forEach.call( pagers, function ( pager ) {
+			var items = pager.querySelectorAll( '[data-mangatica-page-item]' );
+			var perPage = parseInt( pager.getAttribute( 'data-per-page' ), 10 );
+			if ( ! perPage || perPage < 1 || items.length <= perPage ) {
+				return;
+			}
+			var totalPages = Math.ceil( items.length / perPage );
+			var current = 1;
+			var nav = document.createElement( 'span' );
+			nav.className = 'mangatica-art-studio__paging';
+			var prev = document.createElement( 'button' );
+			prev.type = 'button';
+			prev.className = 'button button-link';
+			prev.textContent = pager.getAttribute( 'data-label-prev' ) || '';
+			var next = document.createElement( 'button' );
+			next.type = 'button';
+			next.className = 'button button-link';
+			next.textContent = pager.getAttribute( 'data-label-next' ) || '';
+			var label = document.createElement( 'span' );
+			label.className = 'mangatica-art-studio__paging-label';
+
+			function render() {
+				Array.prototype.forEach.call( items, function ( item, index ) {
+					if ( index >= ( current - 1 ) * perPage && index < current * perPage ) {
+						item.removeAttribute( 'hidden' );
+					} else {
+						item.setAttribute( 'hidden', 'hidden' );
+					}
+				} );
+				label.textContent = current + ' / ' + totalPages;
+				prev.disabled = current <= 1;
+				next.disabled = current >= totalPages;
+			}
+
+			prev.addEventListener( 'click', function () {
+				if ( current > 1 ) {
+					current -= 1;
+					render();
+				}
+			} );
+			next.addEventListener( 'click', function () {
+				if ( current < totalPages ) {
+					current += 1;
+					render();
+				}
+			} );
+
+			nav.appendChild( prev );
+			nav.appendChild( label );
+			nav.appendChild( next );
+			if ( pager.parentNode ) {
+				pager.parentNode.insertBefore( nav, pager.nextSibling );
+			}
+			render();
+		} );
+	}
+
 	function boot() {
 		var forms = document.querySelectorAll( '[data-mangatica-editor]' );
 		Array.prototype.forEach.call( forms, function ( form ) {
 			initEditor( form );
 		} );
+		initTabs();
+		initPaging();
 	}
 
 	if ( 'loading' === document.readyState ) {

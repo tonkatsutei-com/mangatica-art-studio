@@ -516,14 +516,22 @@ final class PostPublisher {
 	 */
 	private static function content( array $composed, array $pageAttachments ): string {
 		$pages = array();
+		$total = count( $pageAttachments );
+		$index = 0;
 		foreach ( $pageAttachments as $attachmentId ) {
+			++$index;
 			$url = wp_get_attachment_image_url( $attachmentId, 'large' );
 			if ( ! $url ) {
 				$url = wp_get_attachment_url( $attachmentId );
 			}
 			$pages[] = array(
-				'url' => esc_url( (string) $url ),
-				'alt' => esc_attr( $composed['title'] ),
+				'no'      => $index,
+				'url'     => esc_url( (string) $url ),
+				'alt'     => esc_attr( $composed['title'] ),
+				'label'   => $total > 1 ? esc_html( sprintf( /* translators: %d: page number */ __( '%d 頁', 'mangatica-art-studio' ), $index ) ) : '',
+				'counter' => $total > 1 ? esc_html( sprintf( '%d / %d', $index, $total ) ) : '',
+				'prev'    => ( $total > 1 && $index > 1 ) ? $index - 1 : 0,
+				'next'    => ( $total > 1 && $index < $total ) ? $index + 1 : 0,
 			);
 		}
 		$dialogues = array();
@@ -542,6 +550,8 @@ final class PostPublisher {
 				'work_title'    => esc_html( (string) ( $composed['work_title'] ?? '' ) ),
 				'episode_title' => esc_html( (string) ( $composed['episode_title'] ?? '' ) ),
 				'pages'         => $pages,
+				'prev_label'    => esc_html__( '前へ', 'mangatica-art-studio' ),
+				'next_label'    => esc_html__( '次へ', 'mangatica-art-studio' ),
 				'summary'       => esc_html( $composed['summary'] ),
 				'dialogues'     => $dialogues,
 				'notice'        => esc_html( $composed['notice'] ),

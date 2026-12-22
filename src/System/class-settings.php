@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Art Studio の設定を読み書きする（サイト単位）。
  *
  * - 保存先: オプション `mangatica_art_studio_settings`（autoload なし）。
- * - 既定値: 文字合成を行う（同梱の Noto Sans JP を使用）。
+ * - 既定値: 文字合成を行う（同梱の やさしさアンチック を使用）。
  */
 final class Settings {
 

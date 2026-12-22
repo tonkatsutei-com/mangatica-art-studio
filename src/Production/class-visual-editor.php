@@ -39,12 +39,12 @@ final class VisualEditor {
 			return new \WP_Error( 'episode_not_found', 'エピソードが見つかりません。' );
 		}
 		$storyboard = EpisodeRepository::decodeField( $episode, 'storyboard' );
-		$rawPanels  = isset( $storyboard['panels'] ) && is_array( $storyboard['panels'] ) ? $storyboard['panels'] : array();
+		$rawPanels  = RenderOptions::storyboardPanels( $storyboard );
 		if ( empty( $rawPanels ) ) {
 			return new \WP_Error( 'storyboard_missing', 'ネームがありません。先にネームを生成してください。' );
 		}
 		$state    = RenderState::get( $episodeId );
-		$resolved = self::planFor( $episode, $state, count( $rawPanels ) );
+		$resolved = self::planFor( $episode, $state, $storyboard );
 		if ( is_wp_error( $resolved ) ) {
 			return $resolved;
 		}
@@ -316,12 +316,12 @@ final class VisualEditor {
 			return new \WP_Error( 'episode_not_found', 'エピソードが見つかりません。' );
 		}
 		$storyboard = EpisodeRepository::decodeField( $episode, 'storyboard' );
-		$rawPanels  = isset( $storyboard['panels'] ) && is_array( $storyboard['panels'] ) ? $storyboard['panels'] : array();
+		$rawPanels  = RenderOptions::storyboardPanels( $storyboard );
 		if ( empty( $rawPanels ) ) {
 			return new \WP_Error( 'storyboard_missing', 'ネームがありません。先にネームを生成してください。' );
 		}
 		$state    = RenderState::get( $episodeId );
-		$resolved = self::planFor( $episode, $state, count( $rawPanels ) );
+		$resolved = self::planFor( $episode, $state, $storyboard );
 		if ( is_wp_error( $resolved ) ) {
 			return $resolved;
 		}
@@ -338,20 +338,21 @@ final class VisualEditor {
 	 *
 	 * @param array $episode    エピソード行。
 	 * @param array $state      Art Studio 状態。
-	 * @param int   $panelCount コマ数。
+	 * @param array $storyboard ネーム。
 	 * @return array|\WP_Error plan / layout_options
 	 */
-	private static function planFor( array $episode, array $state, int $panelCount ) {
+	private static function planFor( array $episode, array $state, array $storyboard ) {
 		$source        = ProductionState::options( $episode );
 		$inputLayout   = RenderOptions::layoutOptions( $source );
 		$layoutOptions = ! empty( $state['layout_options'] ) ? $state['layout_options'] : $inputLayout;
 		if ( ! empty( $inputLayout ) && ! empty( $state['layout_options'] ) ) {
 			$layoutOptions = array_merge( $state['layout_options'], $inputLayout );
 		}
-		if ( empty( $inputLayout ) && ! empty( $state['plan'] ) && is_array( $state['plan'] ) && (int) ( $state['plan']['panel_total'] ?? 0 ) === $panelCount ) {
+		$panelCount = count( RenderOptions::storyboardPanels( $storyboard ) );
+		if ( ! RenderOptions::isPaged( $storyboard ) && empty( $inputLayout ) && ! empty( $state['plan'] ) && is_array( $state['plan'] ) && (int) ( $state['plan']['panel_total'] ?? 0 ) === $panelCount ) {
 			$plan = $state['plan'];
 		} else {
-			$plan = PageLayout::plan( $panelCount, $layoutOptions );
+			$plan = RenderOptions::plan( $storyboard, $layoutOptions );
 		}
 		if ( is_wp_error( $plan ) ) {
 			return $plan;
